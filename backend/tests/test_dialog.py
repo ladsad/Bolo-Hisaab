@@ -1,0 +1,135 @@
+from backend.app.dialog import process_turn
+from backend.app.models import TurnRequest
+from backend.app.store import ClientStore
+
+TODAY = "2026-11-28"
+
+
+def test_happy_path_leave_confirm_and_worker_messages():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
+    assert r1.state == "confirm"
+    assert len(store.list_entries()) == 0  # nothing saved before confirmation
+
+    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "idle"
+    assert len(r2.saved_entries) == 1
+    assert r2.saved_entries[0].amount == 800
+    assert r2.saved_entries[0].raw_transcript == "Ramesh ne kal chhutti li"
+    assert len(r2.worker_messages) == 1
+    assert set(r2.worker_messages[0].variants.keys()) == {"hi", "mr", "en"}
+
+
+def test_correction_flow_fixes_only_wrong_field():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Sunita ko do hazaar advance diya", today=TODAY), store)
+    assert r1.state == "confirm"
+
+    r2 = process_turn(TurnRequest(utterance="Nahi", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "correct_field"
+
+    r3 = process_turn(TurnRequest(utterance="dedh hazaar", today=TODAY, pending=r2.pending), store)
+    assert r3.state == "confirm"
+    assert r3.pending.entries[0].staff_name == "Sunita"
+    assert r3.pending.entries[0].amount == 1500
+
+    r4 = process_turn(TurnRequest(utterance="Sahi hai", today=TODAY, pending=r3.pending), store)
+    assert r4.state == "idle"
+    assert r4.saved_entries[0].amount == 1500
+
+
+def test_disambiguate_sunita_ya_sunil():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Suni ne kal chhutti li", today=TODAY), store)
+    assert r1.state == "disambiguate_name"
+    assert "Sunita" in r1.reply_text and "Sunil" in r1.reply_text
+
+    r2 = process_turn(TurnRequest(utterance="Sunita", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "confirm"
+    assert r2.pending.entries[0].staff_name == "Sunita"
+
+
+def test_missing_amount_asks_only_missing_piece():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Sunita ko advance diya", today=TODAY), store)
+    assert r1.state == "ask_field"
+    assert r1.pending.missing_field == "amount"
+
+    r2 = process_turn(TurnRequest(utterance="sawa do sau", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "confirm"
+    assert r2.pending.entries[0].amount == 225
+
+
+def test_large_advance_requires_second_confirmation():
+    store = ClientStore()
+    # Sunita salary 8,000 -> 5,000 is > 50% of salary
+    r1 = process_turn(TurnRequest(utterance="Sunita ko 5000 advance diya", today=TODAY), store)
+    assert r1.state == "confirm"
+
+    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "confirm_large_advance"
+    assert len(store.list_entries()) == 0
+
+    r3 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r2.pending), store)
+    assert r3.state == "idle"
+    assert len(r3.saved_entries) == 1
+    assert r3.saved_entries[0].amount == 5000
+
+
+def test_undo_with_readback_confirmation():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
+    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert len(store.list_entries()) == 1
+
+    r3 = process_turn(TurnRequest(utterance="Last wala hata do", today=TODAY), store)
+    assert r3.state == "confirm_undo"
+    assert len(store.list_entries()) == 1  # not undone before confirmation
+
+    r4 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r3.pending), store)
+    assert r4.state == "idle"
+    assert len(store.list_entries()) == 0
+
+
+def test_two_noise_failures_trigger_fallback_controls():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="umm", today=TODAY), store)
+    assert r1.show_fallback_controls is False
+    assert r1.pending.noise_count == 1
+
+    r2 = process_turn(TurnRequest(utterance=" ", today=TODAY, pending=r1.pending), store)
+    assert r2.show_fallback_controls is True
+    assert r2.pending.noise_count == 2
+
+
+def test_add_unknown_staff_and_continue_entry():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Mohan ne kal chhutti li", today=TODAY), store)
+    assert r1.state == "confirm_add_staff"
+
+    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "ask_field"
+    assert r2.pending.missing_field == "monthly_salary"
+
+    r3 = process_turn(TurnRequest(utterance="12000", today=TODAY, pending=r2.pending), store)
+    assert r3.state == "confirm"
+    assert r3.pending.entries[0].staff_name == "Mohan"
+
+    r4 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r3.pending), store)
+    assert r4.state == "idle"
+    assert r4.saved_entries[0].amount == 400  # 12000 / 30
+
+
+def test_multi_entry_confirmed_with_one_yes():
+    store = ClientStore()
+    r1 = process_turn(
+        TurnRequest(utterance="Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya", today=TODAY),
+        store,
+    )
+    assert r1.state == "confirm"
+    assert len(r1.pending.entries) == 2
+
+    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "idle"
+    assert len(r2.saved_entries) == 2
+    assert len(r2.worker_messages) == 2

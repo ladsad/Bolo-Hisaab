@@ -1,0 +1,341 @@
+# Spoken utterance benchmark for Bolo Hisaab rule parser.
+# Reference date for all relative date expectations: 2026-11-28 (Saturday)
+today: "2026-11-28"
+
+cases:
+  # --- Core full-day leaves (Hinglish, Devanagari, English, Marathi) ---
+  - id: full_leave_hinglish_kal_past
+    utterance: "Ramesh ne kal chhutti li"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  - id: full_leave_asr_typo_net_choti
+    utterance: "Ramesh net kal choti li"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  - id: full_leave_devanagari_kal_past
+    utterance: "रमेश ने कल छुट्टी ली"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  - id: full_leave_kal_future
+    utterance: "Ramesh kal chhutti lega"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-29"
+
+  - id: full_leave_devanagari_kal_future
+    utterance: "सुनीता कल छुट्टी लेगी"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-29"
+
+  - id: full_leave_parso_past
+    utterance: "Sunita parso nahi aayi thi"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-26"
+
+  - id: full_leave_parso_future
+    utterance: "Sunil parso chhutti lega"
+    expected:
+      intent: full_leave
+      staff: Sunil
+      date: "2026-11-30"
+
+  - id: full_leave_aaj_explicit
+    utterance: "Sunil aaj absent hai"
+    expected:
+      intent: full_leave
+      staff: Sunil
+      date: "2026-11-28"
+      date_inferred_today: false
+
+  - id: full_leave_no_date_inferred_today
+    utterance: "Ramesh nahi aaya"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-28"
+      date_inferred_today: true
+
+  - id: full_leave_english
+    utterance: "Sunita took full day leave yesterday"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-27"
+
+  - id: full_leave_marathi_sutti
+    utterance: "Sunita ne kaal sutti ghetli"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-27"
+
+  - id: full_leave_explicit_date
+    utterance: "Ramesh ne 14 November ko chhutti li"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-14"
+
+  - id: full_leave_weekday_hindi
+    utterance: "Ramesh somvar ko nahi aaya"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-23"
+
+  - id: full_leave_weekday_future
+    utterance: "Sunita Monday ko chhutti legi"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-30"
+
+  - id: full_leave_by_role
+    utterance: "Driver ne kal chhutti li"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  # --- Half-day leaves ---
+  - id: half_leave_hinglish
+    utterance: "Sunil aadhe din ki chhutti"
+    expected:
+      intent: half_leave
+      staff: Sunil
+      date: "2026-11-28"
+      date_inferred_today: true
+
+  - id: half_leave_devanagari
+    utterance: "सुनील ने आज आधे दिन की छुट्टी ली"
+    expected:
+      intent: half_leave
+      staff: Sunil
+      date: "2026-11-28"
+
+  - id: half_leave_english
+    utterance: "Ramesh half day leave yesterday"
+    expected:
+      intent: half_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  - id: half_leave_marathi
+    utterance: "Sunita ardha din sutti"
+    expected:
+      intent: half_leave
+      staff: Sunita
+      date: "2026-11-28"
+
+  # --- Advances & Indian number words ---
+  - id: advance_bare_hazaar
+    utterance: "Sunita koh hazar advance dia"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 1000
+      date: "2026-11-28"
+
+  - id: advance_do_hazaar
+    utterance: "Sunita ko do hazaar advance diya"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 2000
+
+  - id: advance_dedh_sau
+    utterance: "Sunil ko dedh sau advance diya"
+    expected:
+      intent: advance
+      staff: Sunil
+      amount: 150
+
+  - id: advance_dhai_hazaar
+    utterance: "Ramesh ko dhai hazaar advance diya"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 2500
+
+  - id: advance_sawa_do_sau
+    utterance: "Sunil ko sawa do sau advance diya"
+    expected:
+      intent: advance
+      staff: Sunil
+      amount: 225
+
+  - id: advance_paune_teen_sau
+    utterance: "Sunita ko paune teen sau rupaye diye"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 275
+
+  - id: advance_sawa_hazaar
+    utterance: "Ramesh ko sawa hazaar advance diya kal"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 1250
+      date: "2026-11-27"
+
+  - id: advance_sadhe_teen_hazaar
+    utterance: "Ramesh ko sadhe teen hazaar advance diya"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 3500
+
+  - id: advance_paune_do_hazaar
+    utterance: "Sunil ko paune do hazaar advance"
+    expected:
+      intent: advance
+      staff: Sunil
+      amount: 1750
+
+  - id: advance_devanagari_words
+    utterance: "सुनीता को ढाई हज़ार एडवांस दिया"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 2500
+
+  - id: advance_devanagari_dedh_sau
+    utterance: "सुनील को डेढ़ सौ रुपये दिए"
+    expected:
+      intent: advance
+      staff: Sunil
+      amount: 150
+
+  - id: advance_devanagari_digits
+    utterance: "रमेश को ५००० एडवांस दिया"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 5000
+
+  - id: advance_compound_hindi
+    utterance: "Ramesh ko ek hazaar paanch sau advance diya"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 1500
+
+  - id: advance_comma_digits
+    utterance: "Ramesh ko ₹6,000 advance diya"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 6000
+
+  - id: advance_k_shorthand
+    utterance: "Sunita 2.5k advance"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 2500
+
+  - id: advance_missing_amount
+    utterance: "Sunita ko advance diya"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: null
+
+  - id: advance_english_words
+    utterance: "Gave Ramesh two thousand five hundred advance yesterday"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 2500
+      date: "2026-11-27"
+
+  # --- Name phonetic, ambiguity, and unknown staff ---
+  - id: name_phonetic_suneeta
+    utterance: "Suneeta ne kal chhutti li"
+    expected:
+      intent: full_leave
+      staff: Sunita
+
+  - id: name_phonetic_suneel
+    utterance: "Suneel ko paanch sau advance diya"
+    expected:
+      intent: advance
+      staff: Sunil
+      amount: 500
+
+  - id: name_ambiguous_suni
+    utterance: "Suni ne kal chhutti li"
+    expected:
+      intent: full_leave
+      ambiguous: ["Sunita", "Sunil"]
+
+  - id: name_ambiguous_sunit
+    utterance: "Sunit ko hazaar advance diya"
+    expected:
+      intent: advance
+      ambiguous: ["Sunita", "Sunil"]
+      amount: 1000
+
+  - id: name_unknown_mohan
+    utterance: "Mohan ne kal chhutti li"
+    expected:
+      intent: full_leave
+      unknown_staff: Mohan
+
+  # --- Undo, summaries, confirmations, noise ---
+  - id: undo_hinglish
+    utterance: "Last wala hata do"
+    expected:
+      intent: undo
+
+  - id: undo_devanagari
+    utterance: "लास्ट वाला हटा दो"
+    expected:
+      intent: undo
+
+  - id: summary_single_staff
+    utterance: "Ramesh ka hisaab bata"
+    expected:
+      intent: summary
+      staff: Ramesh
+
+  - id: summary_who_owes
+    utterance: "Kis par advance baaki hai?"
+    expected:
+      intent: summary
+      staff: null
+
+  - id: multi_entry_two_staff
+    utterance: "Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya"
+    expected:
+      batch_count: 2
+      first_intent: full_leave
+      first_staff: Ramesh
+      second_intent: advance
+      second_staff: Sunita
+      second_amount: 1000
+
+  - id: noise_empty
+    utterance: "   "
+    expected:
+      intent: noise
+
+  - id: noise_filler
+    utterance: "umm hello"
+    expected:
+      intent: noise

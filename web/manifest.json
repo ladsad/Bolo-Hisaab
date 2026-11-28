@@ -1,8 +1,9 @@
 {
   "name": "Bolo Hisaab",
   "short_name": "Bolo Hisaab",
+  "description": "Voice-first leave and advance tracker for Indian households and small shops",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#faf7f2",
-  "theme_color": "#1e293b"
+  "theme_color": "#0f5132"
 }

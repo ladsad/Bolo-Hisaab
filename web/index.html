@@ -2,84 +2,162 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#1e293b" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Bolo Hisaab" />
+  <meta name="theme-color" content="#0f5132" />
+  <title>Bolo Hisaab — बोलो हिसाब</title>
   <link rel="manifest" href="/manifest.json" />
-  <title>Bolo Hisaab — Voice Mic Spike</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <main class="app">
+  <div class="app-shell">
     <header class="topbar">
-      <div>
-        <h1>Bolo Hisaab</h1>
-        <p class="subtitle">Step 1 — Browser Voice &amp; TTS Verification</p>
-      </div>
-      <span id="health-pill" class="pill">Checking API…</span>
-    </header>
-
-    <section class="card">
-      <div class="row">
-        <label for="lang-select">Recognition Language</label>
-        <select id="lang-select">
-          <option value="hi-IN" selected>Hindi (hi-IN)</option>
-          <option value="en-IN">Indian English (en-IN)</option>
-          <option value="mr-IN">Marathi (mr-IN)</option>
-        </select>
-      </div>
-
-      <div class="mic-wrap">
-        <button id="mic-btn" class="mic-btn" type="button" aria-label="Start speaking">
-          <span class="mic-icon">🎤</span>
-          <span id="mic-label">Tap to Speak</span>
-        </button>
-        <p id="mic-status" class="status">Ready. Say: "Ramesh ne kal chhutti li"</p>
-      </div>
-
-      <div class="transcript-box">
-        <div class="label">Live / Raw Transcript</div>
-        <div id="live-transcript" class="transcript-text">—</div>
-      </div>
-
-      <div class="tts-row">
-        <button id="tts-hi" class="btn secondary" type="button">Test Hindi TTS</button>
-        <button id="tts-mr" class="btn secondary" type="button">Test Marathi TTS</button>
-        <button id="tts-en" class="btn secondary" type="button">Test English TTS</button>
-      </div>
-      <p id="tts-info" class="hint"></p>
-    </section>
-
-    <section class="card">
-      <div class="row">
-        <h2>Captured ASR Log</h2>
-        <div class="actions">
-          <button id="copy-log" class="btn small" type="button">Copy JSON</button>
-          <button id="clear-log" class="btn small secondary" type="button">Clear</button>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">₹</div>
+        <div>
+          <h1>Bolo Hisaab</h1>
+          <p class="subtitle">बोलो हिसाब · Voice Salary Tracker</p>
         </div>
       </div>
-      <p class="hint">Speak 8–10 Hinglish sentences below to record exact raw transcripts for parser rules.</p>
-      <ul class="prompts-list">
-        <li>Ramesh ne kal chhutti li</li>
-        <li>Sunita ko dhai hazaar advance diya</li>
-        <li>Sunil aadhe din ki chhutti</li>
-        <li>Ramesh ko paune teen sau rupaye diye</li>
-        <li>Last wala hata do</li>
-      </ul>
-      <div id="log-list" class="log-list"></div>
-    </section>
+      <div class="topbar-actions">
+        <button id="btn-mute" class="icon-btn" title="Toggle voice output" aria-label="Toggle voice output">🔊</button>
+        <button id="btn-reset" class="text-btn" title="Reset demo ledger">Reset</button>
+      </div>
+    </header>
 
-    <section class="card">
-      <h2>Seeded Demo Staff (from FastAPI)</h2>
-      <div id="staff-list" class="staff-list">Loading…</div>
-    </section>
+    <div class="status-strip" id="status-strip">
+      <span class="status-pill" id="voice-engine-pill">Checking backend…</span>
+      <span class="status-pill subtle" id="storage-pill">SQLite</span>
+    </div>
 
-    <footer class="footer">
-      Use Chrome or Safari and allow microphone access. Phone microphones require HTTPS (tunnel) or localhost.
+    <main class="main-content">
+      <!-- Primary Voice Stage -->
+      <section class="voice-stage" aria-label="Voice input">
+        <div class="greeting-row">
+          <p class="prompt-heading" id="prompt-heading">Boliye, kya likhna hai?</p>
+          <span class="state-badge" id="state-badge">Ready</span>
+        </div>
+
+        <div class="mic-wrap">
+          <button id="mic-btn" class="mic-btn" aria-label="Tap to speak">
+            <span class="mic-ring"></span>
+            <span class="mic-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="42" height="42" fill="currentColor">
+                <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+              </svg>
+            </span>
+          </button>
+          <p class="mic-hint" id="mic-hint">Tap mic & speak in Hindi, Hinglish, or English</p>
+        </div>
+
+        <div class="lang-toggle" role="group" aria-label="Speech recognition language">
+          <button class="lang-chip active" data-lang="hi-IN">हिन्दी (hi-IN)</button>
+          <button class="lang-chip" data-lang="en-IN">Hinglish (en-IN)</button>
+          <label class="auto-listen-toggle">
+            <input type="checkbox" id="chk-auto-listen" checked />
+            <span>Auto-listen</span>
+          </label>
+        </div>
+
+        <div class="transcript-box" id="transcript-box" aria-live="polite">
+          <span class="transcript-label">Live transcript</span>
+          <p class="transcript-text" id="transcript-text">Tap the mic and say: “Ramesh ne kal chhutti li”</p>
+        </div>
+
+        <!-- Backup typed input -->
+        <form id="typed-form" class="typed-form">
+          <input
+            id="typed-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Or type here (e.g., Sunita ko dhai hazaar advance diya)…"
+            aria-label="Type a voice command"
+          />
+          <button type="submit" class="send-btn">Send</button>
+        </form>
+
+        <!-- One-tap demo phrases (helps testing without microphone) -->
+        <details class="demo-chips-wrap" open>
+          <summary>Try sample spoken commands</summary>
+          <div class="chip-grid" id="sample-chips">
+            <button type="button" class="sample-chip" data-text="Ramesh ne kal chhutti li">Ramesh ne kal chhutti li</button>
+            <button type="button" class="sample-chip" data-text="Sunita ko dhai hazaar advance diya">Sunita ko dhai hazaar advance</button>
+            <button type="button" class="sample-chip" data-text="Suni ne kal chhutti li">Suni ne kal chhutti (ambiguity)</button>
+            <button type="button" class="sample-chip" data-text="Sunil aadhe din ki chhutti">Sunil aadhe din ki chhutti</button>
+            <button type="button" class="sample-chip" data-text="Sunita ko 5000 advance diya">Sunita ₹5,000 (double confirm)</button>
+            <button type="button" class="sample-chip" data-text="Ramesh ka hisaab bata">Ramesh ka hisaab bata</button>
+            <button type="button" class="sample-chip" data-text="Last wala hata do">Last wala hata do (undo)</button>
+            <button type="button" class="sample-chip" data-text="Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya">2 entries in 1 sentence</button>
+          </div>
+        </details>
+
+        <!-- Large touch fallback keypad (auto-shown after 2 noise/silence failures) -->
+        <section class="fallback-panel hidden" id="fallback-panel" aria-label="Touch backup keypad">
+          <div class="fallback-header">
+            <strong>Backup Touch Controls</strong>
+            <button type="button" id="btn-close-fallback" class="text-btn">Hide</button>
+          </div>
+          <div class="fb-group">
+            <span class="fb-label">1. Staff</span>
+            <div class="fb-row" id="fb-staff-row"></div>
+          </div>
+          <div class="fb-group">
+            <span class="fb-label">2. Action</span>
+            <div class="fb-row">
+              <button type="button" class="fb-btn" data-action="full_leave">Full Leave</button>
+              <button type="button" class="fb-btn" data-action="half_leave">Half Leave</button>
+              <button type="button" class="fb-btn" data-action="advance">Advance</button>
+            </div>
+          </div>
+          <div class="fb-group hidden" id="fb-amount-group">
+            <span class="fb-label">3. Amount (₹)</span>
+            <div class="fb-row">
+              <button type="button" class="fb-amt" data-amt="500">₹500</button>
+              <button type="button" class="fb-amt" data-amt="1000">₹1,000</button>
+              <button type="button" class="fb-amt" data-amt="1500">₹1,500</button>
+              <button type="button" class="fb-amt" data-amt="2000">₹2,000</button>
+            </div>
+            <input type="number" id="fb-custom-amt" placeholder="Or enter amount (₹)" min="1" />
+          </div>
+          <button type="button" id="fb-submit-btn" class="primary-btn full-width">Review Entry</button>
+        </section>
+      </section>
+
+      <!-- Assistant Spoken Reply -->
+      <section class="reply-banner hidden" id="reply-banner" aria-live="assertive">
+        <div class="reply-top">
+          <span class="reply-label">Bolo Hisaab</span>
+          <button type="button" id="btn-replay-reply" class="icon-btn small" title="Replay spoken reply">🔊 Replay</button>
+        </div>
+        <p id="reply-text" class="reply-text"></p>
+      </section>
+
+      <!-- Dynamic Card Container (Confirm / Breakdown / Disambiguate / Summary) -->
+      <section id="card-container" class="card-container"></section>
+
+      <!-- Worker's Phone WhatsApp-style Voice Note Preview -->
+      <section id="worker-phone-container" class="worker-phone-container hidden"></section>
+
+      <!-- Staff & Ledger Tabs -->
+      <section class="ledger-section">
+        <div class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="staff" role="tab">Staff & Monthly Pay</button>
+          <button class="tab-btn" data-tab="entries" role="tab">Ledger & Transcripts</button>
+          <button class="tab-btn" id="btn-open-fallback" type="button">Touch Pad</button>
+        </div>
+        <div id="tab-staff" class="tab-pane active"></div>
+        <div id="tab-entries" class="tab-pane"></div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Use Chrome or Safari and allow the microphone. Typed backup works in all browsers.</p>
+      <p class="footer-meta">Team Ek Awaaz · India Runs on Voice (Scaler × Wispr)</p>
     </footer>
-  </main>
+  </div>
 
-  <script type="module" src="/static/js/mic_spike.js"></script>
+  <script type="module" src="/static/js/app.js"></script>
 </body>
 </html>
