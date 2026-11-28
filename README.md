@@ -1,7 +1,15 @@
 # Bolo Hisaab (बोलो हिसाब)
 
+![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2ea44f)
+![Zero Keys](https://img.shields.io/badge/Zero%20Keys%20Required-100%25%20Local%20Core-0f5132)
+![Parser Benchmark](https://img.shields.io/badge/Parser%20Benchmark-64%2F64%20(100.0%25)-0f5132)
+
 Voice-first salary, leave, and advance tracker for Indian households and small shops.  
-Built for **India Runs on Voice (Scaler × Wispr Flow)** — Theme: *Livelihoods and small business* (Team Ek Awaaz, solo).
+Built for **India Runs on Voice (Scaler × Wispr Flow)** — Theme: *Livelihoods and small business* (**Team Ek Awaaz**, solo).
+
+> Deep technical details: see [ARCHITECTURE.md](./ARCHITECTURE.md) and [CHANGELOG.md](./CHANGELOG.md).
+
+---
 
 ## Quick Start (Zero Keys Required)
 
@@ -11,53 +19,94 @@ docker compose up --build
 
 Open **http://localhost:8000** in Chrome or Safari.
 
-No `.env` file or API keys are required. Out of the box, Bolo Hisaab runs end-to-end using:
-- **Speech in:** Browser Web Speech API (`hi-IN` & `en-IN`) + typed input + 2-failure touch keypad + one-tap sample chips
-- **Understanding:** Deterministic Python normalizer (Devanagari → Roman + Hinglish/Marathi) & rule-based parser for Indian number words, tense-aware dates, fuzzy/phonetic names, and multi-entry utterances
-- **Speech out:** Browser SpeechSynthesis (`hi-IN`, `mr-IN`, `en-IN`) with always-visible text cards
-- **Storage:** SQLite on a Docker volume (plus a stateless browser-ledger adapter for serverless deployments)
+No `.env` file and no secret API keys are required. The container starts directly in zero-key mode on port `8000` with SQLite persistence on a Docker volume and 3 preloaded demo staff (**Ramesh** — Driver ₹24,000, **Sunita** — Cook ₹8,000, **Sunil** — Helper ₹10,000).
 
-## Optional Keys (`.env.example`)
+---
 
-All external integrations are strictly optional and disabled when unset:
-- `WISPR_API_KEY` / `WISPR_API_URL` — enables server-side `POST /api/transcribe` via Wispr (returns `"Wispr API key not set"` when unset)
-- `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` — enables an OpenAI-compatible extraction fallback for low-confidence parses (hosted API or local Ollama/llama.cpp); arithmetic and read-back confirmation always stay deterministic in Python
+## Zero-Key vs Optional-Key Capabilities
+
+| Capability | Zero Keys (Default Out-of-the-Box) | Optional Key Configured (`.env`) |
+| --- | --- | --- |
+| **Voice Input (STT)** | Browser Web Speech API (`hi-IN` & `en-IN`) + typed input + 2-failure touch keypad + sample chips | `WISPR_API_KEY` enables server-side `POST /api/transcribe` Wispr proxy (returns HTTP `503` `"Wispr API key not set"` when unset) |
+| **NLU / Parsing** | Deterministic Python Devanagari→Roman normalizer + rule-based parser (Indian number idioms, tense-aware dates, phonetic/fuzzy names, multi-entry splitting) | `LLM_API_KEY` or local `LLM_BASE_URL` (Ollama / llama.cpp) enables extraction-only fallback for unrecognized phrasing; arithmetic & read-back confirmation stay deterministic |
+| **Voice Output (TTS)** | Browser `SpeechSynthesis` (`hi-IN`, `mr-IN`, `en-IN`) + always-visible text cards | Same (no external TTS key needed) |
+| **Storage** | SQLite (`STORAGE_BACKEND=sqlite`) or browser-held JSON ledger (`STORAGE_BACKEND=client`) | Same |
+
+---
 
 ## Core Voice Flows
 
-Preloaded demo staff: **Ramesh** (Driver, ₹24,000), **Sunita** (Cook, ₹8,000), **Sunil** (Helper, ₹10,000).
-
-- **Full-day / half-day leave:** `"Ramesh ne kal chhutti li"`, `"रमेश ने कल छुट्टी ली"`, `"Sunil aadhe din ki chhutti"`
-- **Advances & Indian number idioms:** `"Sunita ko dhai hazaar advance diya"` (₹2,500), `"dedh sau"` (₹150), `"sawa do sau"` (₹225), `"paune teen sau"` (₹275)
-- **Read-back & field-only correction:** Nothing saves before `"Haan"` / `"Sahi hai"`. Saying `"Nahi"` asks what changed and patches only that field.
+- **Full-day & half-day leave:** `"Ramesh ne kal chhutti li"`, `"रमेश ने कल छुट्टी ली"`, `"Sunil aadhe din ki chhutti"`
+- **Advances & Indian number idioms:** `"Sunita ko dhai hazaar advance diya"` (₹2,500), `"dedh sau"` (₹150), `"sawa do sau"` (₹225), `"paune teen sau"` (₹275), `"सबा दो सौ"` (₹225), `"५०००"` (₹5,000)
+- **Marathi & Devanagari loanwords:** `"सुनीता ने काळ सुट्टी घेतली"`, `"सुनीता उद्या सुट्टी घेणार"`, `"रमेश का हाफ डे कल"`, `"रमेश चा पगार किती बाकी"`
+- **Read-back & single-field correction:** Nothing saves before `"Haan"` / `"Sahi hai"`. Saying `"Nahi"` or `"Nahi, 1500 tha"` patches only the changed field.
 - **Guardrails & failure recovery:**
   - Ambiguous names (`"Suni ne kal chhutti li"` → `"Sunita ya Sunil?"`)
-  - Unknown staff (`"Mohan ne kal chhutti li"` → offers to add new staff)
+  - Unknown staff (`"Mohan ne kal chhutti li"` → offers to add new staff + asks monthly salary)
   - Missing fields (`"Sunita ko advance diya"` → asks only `"Kitne rupaye?"`)
-  - Large advances (>₹5,000 or >50% of monthly salary) require a second confirmation
-  - Two silence/noise failures reveal large touch buttons + typed backup
+  - Large advances (>₹5,000 or >50% of monthly salary) require a second spoken confirmation
+  - Two silence/noise failures automatically reveal the large touch keypad
 - **Worker’s Phone Preview:** WhatsApp-style voice note generated in **Hindi, Marathi, and English** with audio playback and simulated Send.
-- **Undo & spoken queries:** `"Last wala hata do"`, `"Ramesh ka hisaab bata"`, `"Kis par advance baaki hai?"`, and multi-entry commands (`"Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya"`).
+- **Undo & spoken queries:** `"Last wala hata do"`, `"Ramesh ka hisaab bata"`, `"Kis par advance baaki hai?"`, and 2-in-1 commands (`"Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya"`).
 
-## Architecture
+---
 
+## Measured Parser Benchmark (`backend/tests/cases.yaml`)
+
+Measured via `python scripts/eval_parser.py` (rule-based parser, zero LLM keys):
+
+| Category | Passed | Total | Accuracy |
+| --- | ---: | ---: | ---: |
+| `advance_numbers` | 17 | 17 | 100.0% |
+| `asr_hinglish_devanagari` | 9 | 9 | 100.0% |
+| `full_leave` | 13 | 13 | 100.0% |
+| `half_leave` | 3 | 3 | 100.0% |
+| `marathi_mixed` | 6 | 6 | 100.0% |
+| `multi_entry` | 3 | 3 | 100.0% |
+| `names` | 5 | 5 | 100.0% |
+| `noise` | 2 | 2 | 100.0% |
+| `undo_summary` | 6 | 6 | 100.0% |
+| **Total** | **64** | **64** | **100.0%** |
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    Browser["Mobile Web UI (web/)<br/>Web Speech API + SpeechSynthesis + Typed/Touch Fallback"]
+    API["FastAPI Service (backend/app/main.py)<br/>POST /api/turn · GET/POST /api/ledger · /api/health · /api/transcribe"]
+    Dialog["Dialog State Machine (dialog.py)<br/>8 stateless turn states"]
+    Parser["Rule Parser (parser/)<br/>normalize · numbers · dates · names · intents"]
+    Payroll["Pure Payroll Engine (payroll.py)<br/>Daily rate & multi-month carry-forward"]
+    Msgs["Worker Voice Notes (messages.py)<br/>Hindi · Marathi · English"]
+    Store["Store Protocol (store/)<br/>SQLiteStore (Docker) · ClientStore (Stateless)"]
+    Opt["Optional Zero-Key-Safe Adapters<br/>speech_proxy.py (Wispr) · llm.py (Extraction)"]
+
+    Browser <-->|"JSON Turn / Ledger"| API
+    API --> Dialog
+    Dialog --> Parser
+    Dialog --> Payroll
+    Dialog --> Msgs
+    Dialog --> Store
+    Dialog -.->|"Only if configured"| Opt
+    API -.->|"503 if unset"| Opt
 ```
-web/ (HTML + CSS + ES Modules — zero build step)
-  └─ POST /api/turn ──► FastAPI (backend/app/main.py)
-                          ├─ dialog.py      (stateless turn state machine)
-                          ├─ parser/        (Devanagari→Roman, Indian numbers, tense-aware dates, phonetic names)
-                          ├─ payroll.py     (pure functions: daily rate, deductions, multi-month advance carry-over)
-                          ├─ messages.py    (Hindi / Marathi / English worker voice-note templates)
-                          ├─ store/         (Store protocol: SQLiteStore + ClientStore parity)
-                          ├─ speech_proxy.py (optional Wispr STT proxy)
-                          └─ llm.py          (optional OpenAI-compatible extraction fallback)
-```
 
-## Run Tests Locally
+---
+
+## Run Locally & Verify
 
 ```bash
 python -m venv .venv
-.venv/Scripts/activate   # or source .venv/bin/activate
+.venv/Scripts/activate   # Windows (or: source .venv/bin/activate on macOS/Linux)
 pip install -r requirements.txt
+
+# Start live app on http://localhost:8000
+uvicorn backend.app.main:app --reload --port 8000
+
+# Run full test suite, parser benchmark, and zero-key HTTP smoke test
 pytest -v
+python scripts/eval_parser.py
+python scripts/smoke_test.py http://localhost:8000
 ```
