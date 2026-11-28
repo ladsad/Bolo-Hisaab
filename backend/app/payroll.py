@@ -77,7 +77,12 @@ def compute_salary_breakdown(
     entries: Iterable[LedgerEntry],
     target_month: str,  # YYYY-MM
 ) -> SalaryBreakdown:
-    """Compute exact salary breakdown and multi-month advance carry-forward."""
+    """Compute salary breakdown and month-by-month advance carry-forward.
+
+    Iterates chronologically from the earliest active entry month through target_month,
+    capping each month's recovery at min(outstanding, advance_recovery_monthly, payable_after_leave)
+    and carrying any remaining advance balance into the next month.
+    """
     target_year, target_mon = _parse_month(target_month)
     staff_entries = [
         e for e in entries if e.staff_id == staff.id and not e.undone

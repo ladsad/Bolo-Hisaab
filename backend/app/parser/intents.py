@@ -36,15 +36,21 @@ _UNDO_PATTERN = re.compile(
     r"\b(?:undo|last\s+(?:wala\s+)?(?:hatao?|delete|cancel|remove)|(?:hatao?|delete)\s+last|wapas\s+lo|galti\s+se\s+(?:likh|ho)|delete\s+previous)\b"
 )
 _SUMMARY_PATTERN = re.compile(
-    r"\b(?:hisaab|kitna\s+(?:bacha|dena|baaki|baki|kata|advance)|kitni\s+chhutti|kitne\s+din|baaki\s+salary|salary\s+(?:batao|kitni|kitna)|summary|balance|status|who\s+owes|kaun\s+(?:baaki|advance)|kis\s+par|sabka\s+hisaab|batao\b)"
+    r"\b(?:hisaab|kitna\s+(?:bacha|dena|baaki|baki|kata|advance)|kitni\s+chhutti|kitne\s+din|"
+    r"baaki\s+salary|salary\s+(?:batao|kitni|kitna|kiti)|summary|balance|status|who\s+owes|"
+    r"kaun\s+(?:baaki|advance)|kis\s+par|sabka\s+hisaab|batao)\b"
 )
+_INTERROGATIVE_SUMMARY_RE = re.compile(r"\b(?:kitna|kitni|kitne|kiti|kaun|kis|kiska|who)\b")
+_SUMMARY_TOPIC_RE = re.compile(r"\b(?:hisaab|baaki|bacha|bachi|dena|salary|advance|chhutti|kata|owes)\b")
 _ADD_STAFF_PATTERN = re.compile(r"\b(?:naya\s+staff|add\s+staff|staff\s+jod|jodna\s+hai|naye\s+staff)\b")
 _HALF_LEAVE_PATTERN = re.compile(r"\b(?:aadha|half(?:\s*-?\s*day)?|0\.5)\b")
 _FULL_LEAVE_PATTERN = re.compile(
-    r"\b(?:chhutti|leave|absent|off|nahi\s+aaya|nahi\s+aayi|nahi\s+aaye|nahi\s+aayega|nahi\s+aayegi|poora\s+din|full(?:\s*-?\s*day)?)\b"
+    r"\b(?:chhutti|leave|absent|off|nahi\s+aaya|nahi\s+aayi|nahi\s+aaye|nahi\s+aayega|nahi\s+aayegi|"
+    r"ghetli|ghetla|nahi\s+aali|nahi\s+aala|aali\s+nahi|aala\s+nahi|poora\s+din|full(?:\s*-?\s*day)?)\b"
 )
 _ADVANCE_PATTERN = re.compile(
-    r"\b(?:advance|loan|paisa\s+diya|paise\s+diye|rupaye\s+diye|rupaye\s+diya|diya|diye|de\s+diya|le\s+gaya|le\s+gayi|manga|dena\s+hai)\b"
+    r"\b(?:advance|loan|paisa\s+diya|paise\s+diye|rupaye\s+diye|rupaye\s+diya|"
+    r"diya|diye|dila|dili|dile|de\s+diya|le\s+gaya|le\s+gayi|manga|dena\s+hai)\b"
 )
 
 _FILLER_ONLY = {"um", "umm", "uh", "uhh", "hmm", "hm", "aaa", "aa", "hello", "hi", "hey", "test", "testing"}
@@ -108,10 +114,10 @@ def _has_entry_action(clause: str) -> bool:
 
 def split_multi_entries(normalized_text: str, staff_list: list[StaffMember]) -> list[str]:
     """Split compound utterances into separate entry clauses only when each side is an action."""
-    if not re.search(r"\b(?:aur|and)\b|;|,", normalized_text):
+    if not re.search(r"\b(?:aur|and|aani)\b|;|,", normalized_text):
         return [normalized_text]
 
-    parts = [p.strip() for p in re.split(r"\s+\b(?:aur|and)\b\s+|;|,", normalized_text) if p.strip()]
+    parts = [p.strip() for p in re.split(r"\s+\b(?:aur|and|aani)\b\s+|;|,", normalized_text) if p.strip()]
     if len(parts) <= 1:
         return [normalized_text]
 
@@ -153,9 +159,19 @@ def _classify_clause(clause_norm: str, raw_clause: str, staff_list: list[StaffMe
             confidence=0.95,
         )
 
-    # 2. Summary / spoken question intent
+    # 2. Summary / spoken question intent (including interrogatives like "kitna dena hai?" / "kiti baaki?")
+    if _INTERROGATIVE_SUMMARY_RE.search(clause_norm) and _SUMMARY_TOPIC_RE.search(clause_norm) and not re.search(
+        r"\b(?:diya|diye|dila|dili|li|liya)\b", clause_norm
+    ):
+        return ParsedClause(
+            intent="summary",
+            staff_match=staff_res,
+            parsed_date=parsed_dt,
+            normalized_text=clause_norm,
+            raw_clause=raw_clause,
+            confidence=0.93,
+        )
     if _SUMMARY_PATTERN.search(clause_norm) and not _ADVANCE_PATTERN.search(clause_norm) and not _HALF_LEAVE_PATTERN.search(clause_norm):
-        # Allow "advance kitna baaki" / "who owes advance" as summary
         return ParsedClause(
             intent="summary",
             staff_match=staff_res,

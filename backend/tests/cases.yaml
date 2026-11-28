@@ -3,8 +3,9 @@
 today: "2026-11-28"
 
 cases:
-  # --- Core full-day leaves (Hinglish, Devanagari, English, Marathi) ---
+  # --- Full-day leaves ---
   - id: full_leave_hinglish_kal_past
+    category: full_leave
     utterance: "Ramesh ne kal chhutti li"
     expected:
       intent: full_leave
@@ -12,6 +13,7 @@ cases:
       date: "2026-11-27"
 
   - id: full_leave_asr_typo_net_choti
+    category: asr_hinglish_devanagari
     utterance: "Ramesh net kal choti li"
     expected:
       intent: full_leave
@@ -19,6 +21,7 @@ cases:
       date: "2026-11-27"
 
   - id: full_leave_devanagari_kal_past
+    category: full_leave
     utterance: "रमेश ने कल छुट्टी ली"
     expected:
       intent: full_leave
@@ -26,6 +29,7 @@ cases:
       date: "2026-11-27"
 
   - id: full_leave_kal_future
+    category: full_leave
     utterance: "Ramesh kal chhutti lega"
     expected:
       intent: full_leave
@@ -33,6 +37,7 @@ cases:
       date: "2026-11-29"
 
   - id: full_leave_devanagari_kal_future
+    category: full_leave
     utterance: "सुनीता कल छुट्टी लेगी"
     expected:
       intent: full_leave
@@ -40,6 +45,7 @@ cases:
       date: "2026-11-29"
 
   - id: full_leave_parso_past
+    category: full_leave
     utterance: "Sunita parso nahi aayi thi"
     expected:
       intent: full_leave
@@ -47,6 +53,7 @@ cases:
       date: "2026-11-26"
 
   - id: full_leave_parso_future
+    category: full_leave
     utterance: "Sunil parso chhutti lega"
     expected:
       intent: full_leave
@@ -54,6 +61,7 @@ cases:
       date: "2026-11-30"
 
   - id: full_leave_aaj_explicit
+    category: full_leave
     utterance: "Sunil aaj absent hai"
     expected:
       intent: full_leave
@@ -62,6 +70,7 @@ cases:
       date_inferred_today: false
 
   - id: full_leave_no_date_inferred_today
+    category: full_leave
     utterance: "Ramesh nahi aaya"
     expected:
       intent: full_leave
@@ -70,6 +79,7 @@ cases:
       date_inferred_today: true
 
   - id: full_leave_english
+    category: full_leave
     utterance: "Sunita took full day leave yesterday"
     expected:
       intent: full_leave
@@ -77,6 +87,7 @@ cases:
       date: "2026-11-27"
 
   - id: full_leave_marathi_sutti
+    category: marathi_mixed
     utterance: "Sunita ne kaal sutti ghetli"
     expected:
       intent: full_leave
@@ -84,6 +95,7 @@ cases:
       date: "2026-11-27"
 
   - id: full_leave_explicit_date
+    category: full_leave
     utterance: "Ramesh ne 14 November ko chhutti li"
     expected:
       intent: full_leave
@@ -91,6 +103,7 @@ cases:
       date: "2026-11-14"
 
   - id: full_leave_weekday_hindi
+    category: full_leave
     utterance: "Ramesh somvar ko nahi aaya"
     expected:
       intent: full_leave
@@ -98,6 +111,7 @@ cases:
       date: "2026-11-23"
 
   - id: full_leave_weekday_future
+    category: full_leave
     utterance: "Sunita Monday ko chhutti legi"
     expected:
       intent: full_leave
@@ -105,6 +119,7 @@ cases:
       date: "2026-11-30"
 
   - id: full_leave_by_role
+    category: full_leave
     utterance: "Driver ne kal chhutti li"
     expected:
       intent: full_leave
@@ -113,6 +128,7 @@ cases:
 
   # --- Half-day leaves ---
   - id: half_leave_hinglish
+    category: half_leave
     utterance: "Sunil aadhe din ki chhutti"
     expected:
       intent: half_leave
@@ -121,6 +137,7 @@ cases:
       date_inferred_today: true
 
   - id: half_leave_devanagari
+    category: half_leave
     utterance: "सुनील ने आज आधे दिन की छुट्टी ली"
     expected:
       intent: half_leave
@@ -128,6 +145,7 @@ cases:
       date: "2026-11-28"
 
   - id: half_leave_english
+    category: half_leave
     utterance: "Ramesh half day leave yesterday"
     expected:
       intent: half_leave
@@ -135,6 +153,7 @@ cases:
       date: "2026-11-27"
 
   - id: half_leave_marathi
+    category: marathi_mixed
     utterance: "Sunita ardha din sutti"
     expected:
       intent: half_leave
@@ -143,6 +162,7 @@ cases:
 
   # --- Advances & Indian number words ---
   - id: advance_bare_hazaar
+    category: advance_numbers
     utterance: "Sunita koh hazar advance dia"
     expected:
       intent: advance
@@ -151,6 +171,7 @@ cases:
       date: "2026-11-28"
 
   - id: advance_do_hazaar
+    category: advance_numbers
     utterance: "Sunita ko do hazaar advance diya"
     expected:
       intent: advance
@@ -158,6 +179,7 @@ cases:
       amount: 2000
 
   - id: advance_dedh_sau
+    category: advance_numbers
     utterance: "Sunil ko dedh sau advance diya"
     expected:
       intent: advance
@@ -165,6 +187,7 @@ cases:
       amount: 150
 
   - id: advance_dhai_hazaar
+    category: advance_numbers
     utterance: "Ramesh ko dhai hazaar advance diya"
     expected:
       intent: advance
@@ -172,6 +195,7 @@ cases:
       amount: 2500
 
   - id: advance_sawa_do_sau
+    category: advance_numbers
     utterance: "Sunil ko sawa do sau advance diya"
     expected:
       intent: advance
@@ -179,6 +203,7 @@ cases:
       amount: 225
 
   - id: advance_paune_teen_sau
+    category: advance_numbers
     utterance: "Sunita ko paune teen sau rupaye diye"
     expected:
       intent: advance
@@ -186,6 +211,7 @@ cases:
       amount: 275
 
   - id: advance_sawa_hazaar
+    category: advance_numbers
     utterance: "Ramesh ko sawa hazaar advance diya kal"
     expected:
       intent: advance
@@ -194,6 +220,7 @@ cases:
       date: "2026-11-27"
 
   - id: advance_sadhe_teen_hazaar
+    category: advance_numbers
     utterance: "Ramesh ko sadhe teen hazaar advance diya"
     expected:
       intent: advance
@@ -201,6 +228,7 @@ cases:
       amount: 3500
 
   - id: advance_paune_do_hazaar
+    category: advance_numbers
     utterance: "Sunil ko paune do hazaar advance"
     expected:
       intent: advance
@@ -208,6 +236,7 @@ cases:
       amount: 1750
 
   - id: advance_devanagari_words
+    category: advance_numbers
     utterance: "सुनीता को ढाई हज़ार एडवांस दिया"
     expected:
       intent: advance
@@ -215,6 +244,7 @@ cases:
       amount: 2500
 
   - id: advance_devanagari_dedh_sau
+    category: advance_numbers
     utterance: "सुनील को डेढ़ सौ रुपये दिए"
     expected:
       intent: advance
@@ -222,6 +252,7 @@ cases:
       amount: 150
 
   - id: advance_devanagari_digits
+    category: advance_numbers
     utterance: "रमेश को ५००० एडवांस दिया"
     expected:
       intent: advance
@@ -229,6 +260,7 @@ cases:
       amount: 5000
 
   - id: advance_compound_hindi
+    category: advance_numbers
     utterance: "Ramesh ko ek hazaar paanch sau advance diya"
     expected:
       intent: advance
@@ -236,6 +268,7 @@ cases:
       amount: 1500
 
   - id: advance_comma_digits
+    category: advance_numbers
     utterance: "Ramesh ko ₹6,000 advance diya"
     expected:
       intent: advance
@@ -243,6 +276,7 @@ cases:
       amount: 6000
 
   - id: advance_k_shorthand
+    category: advance_numbers
     utterance: "Sunita 2.5k advance"
     expected:
       intent: advance
@@ -250,6 +284,7 @@ cases:
       amount: 2500
 
   - id: advance_missing_amount
+    category: advance_numbers
     utterance: "Sunita ko advance diya"
     expected:
       intent: advance
@@ -257,6 +292,7 @@ cases:
       amount: null
 
   - id: advance_english_words
+    category: advance_numbers
     utterance: "Gave Ramesh two thousand five hundred advance yesterday"
     expected:
       intent: advance
@@ -264,14 +300,109 @@ cases:
       amount: 2500
       date: "2026-11-27"
 
+  # --- Devanagari & Hinglish real-ASR mishearings + loanwords ---
+  - id: asr_devanagari_chhoti_slip
+    category: asr_hinglish_devanagari
+    utterance: "रमेश ने कल छोटी ली"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  - id: asr_devanagari_adavaans_slip
+    category: asr_hinglish_devanagari
+    utterance: "सुनीता को १५०० अडवांस दिया"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 1500
+
+  - id: asr_devanagari_saba_do_sau
+    category: asr_hinglish_devanagari
+    utterance: "सुनील को सबा दो सौ रुपये दिए"
+    expected:
+      intent: advance
+      staff: Sunil
+      amount: 225
+
+  - id: asr_devanagari_paune_teen_sau
+    category: asr_hinglish_devanagari
+    utterance: "रमेश को पौने तीन सौ एडवांस दिया"
+    expected:
+      intent: advance
+      staff: Ramesh
+      amount: 275
+
+  - id: asr_devanagari_half_day_loanword
+    category: asr_hinglish_devanagari
+    utterance: "रमेश का हाफ डे कल"
+    expected:
+      intent: half_leave
+      staff: Ramesh
+      date: "2026-11-27"
+
+  - id: asr_devanagari_full_day_loanword
+    category: asr_hinglish_devanagari
+    utterance: "सुनील फुल डे लीव आज"
+    expected:
+      intent: full_leave
+      staff: Sunil
+      date: "2026-11-28"
+
+  - id: asr_devanagari_cancel_loanword
+    category: asr_hinglish_devanagari
+    utterance: "कैंसिल"
+    expected:
+      intent: cancel
+
+  - id: asr_devanagari_confirm_loanword
+    category: asr_hinglish_devanagari
+    utterance: "कन्फर्म"
+    expected:
+      intent: "yes"
+
+  # --- Marathi mixed phrases ---
+  - id: marathi_devanagari_kaal_sutti
+    category: marathi_mixed
+    utterance: "सुनीता ने काळ सुट्टी घेतली"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-27"
+
+  - id: marathi_devanagari_udya_sutti
+    category: marathi_mixed
+    utterance: "सुनीता उद्या सुट्टी घेणार"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-29"
+
+  - id: marathi_devanagari_ardha_divas
+    category: marathi_mixed
+    utterance: "सुनील अर्धा दिवस सुट्टी"
+    expected:
+      intent: half_leave
+      staff: Sunil
+      date: "2026-11-28"
+
+  - id: marathi_devanagari_pagar_summary
+    category: marathi_mixed
+    utterance: "रमेश चा पगार किती बाकी"
+    expected:
+      intent: summary
+      staff: Ramesh
+
   # --- Name phonetic, ambiguity, and unknown staff ---
   - id: name_phonetic_suneeta
+    category: names
     utterance: "Suneeta ne kal chhutti li"
     expected:
       intent: full_leave
       staff: Sunita
 
   - id: name_phonetic_suneel
+    category: names
     utterance: "Suneel ko paanch sau advance diya"
     expected:
       intent: advance
@@ -279,12 +410,14 @@ cases:
       amount: 500
 
   - id: name_ambiguous_suni
+    category: names
     utterance: "Suni ne kal chhutti li"
     expected:
       intent: full_leave
       ambiguous: ["Sunita", "Sunil"]
 
   - id: name_ambiguous_sunit
+    category: names
     utterance: "Sunit ko hazaar advance diya"
     expected:
       intent: advance
@@ -292,35 +425,56 @@ cases:
       amount: 1000
 
   - id: name_unknown_mohan
+    category: names
     utterance: "Mohan ne kal chhutti li"
     expected:
       intent: full_leave
       unknown_staff: Mohan
 
-  # --- Undo, summaries, confirmations, noise ---
+  # --- Undo & summaries ---
   - id: undo_hinglish
+    category: undo_summary
     utterance: "Last wala hata do"
     expected:
       intent: undo
 
   - id: undo_devanagari
+    category: undo_summary
     utterance: "लास्ट वाला हटा दो"
     expected:
       intent: undo
 
   - id: summary_single_staff
+    category: undo_summary
     utterance: "Ramesh ka hisaab bata"
     expected:
       intent: summary
       staff: Ramesh
 
+  - id: summary_devanagari_hisaab
+    category: undo_summary
+    utterance: "सुनीता का हिसाब बताओ"
+    expected:
+      intent: summary
+      staff: Sunita
+
+  - id: summary_kitna_dena_hai
+    category: undo_summary
+    utterance: "Ramesh ko kitna dena hai?"
+    expected:
+      intent: summary
+      staff: Ramesh
+
   - id: summary_who_owes
+    category: undo_summary
     utterance: "Kis par advance baaki hai?"
     expected:
       intent: summary
       staff: null
 
+  # --- Multi-entry compound utterances ---
   - id: multi_entry_two_staff
+    category: multi_entry
     utterance: "Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya"
     expected:
       batch_count: 2
@@ -330,12 +484,37 @@ cases:
       second_staff: Sunita
       second_amount: 1000
 
+  - id: multi_entry_devanagari
+    category: multi_entry
+    utterance: "रमेश ने कल छुट्टी ली और सुनील को ५०० एडवांस दिया"
+    expected:
+      batch_count: 2
+      first_intent: full_leave
+      first_staff: Ramesh
+      second_intent: advance
+      second_staff: Sunil
+      second_amount: 500
+
+  - id: multi_entry_second_ambiguous
+    category: multi_entry
+    utterance: "Ramesh ne kal chhutti li aur Suni ko 1000 advance diya"
+    expected:
+      batch_count: 2
+      first_intent: full_leave
+      first_staff: Ramesh
+      second_intent: advance
+      second_ambiguous: ["Sunita", "Sunil"]
+      second_amount: 1000
+
+  # --- Noise / silence ---
   - id: noise_empty
+    category: noise
     utterance: "   "
     expected:
       intent: noise
 
   - id: noise_filler
+    category: noise
     utterance: "umm hello"
     expected:
       intent: noise

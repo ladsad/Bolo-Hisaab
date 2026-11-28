@@ -24,8 +24,13 @@ def test_spoken_case(case: dict):
         assert c0.intent == exp["first_intent"]
         assert c0.staff_match.matched and c0.staff_match.matched.name == exp["first_staff"]
         assert c1.intent == exp["second_intent"]
-        assert c1.staff_match.matched and c1.staff_match.matched.name == exp["second_staff"]
-        assert c1.amount == exp["second_amount"]
+        if "second_staff" in exp:
+            assert c1.staff_match.matched and c1.staff_match.matched.name == exp["second_staff"]
+        if "second_ambiguous" in exp:
+            got = sorted(m.name for m in c1.staff_match.ambiguous)
+            assert got == sorted(exp["second_ambiguous"])
+        if "second_amount" in exp:
+            assert c1.amount == exp["second_amount"]
         return
 
     clause = result.clauses[0]

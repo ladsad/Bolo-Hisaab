@@ -96,7 +96,11 @@ def _is_devanagari(ch: str) -> bool:
 
 
 def transliterate_devanagari_word(word: str) -> str:
-    """Deterministic Devanagari -> Roman transliteration with Hindi schwa deletion."""
+    """Deterministic Devanagari -> Roman transliteration with Hindi schwa deletion.
+
+    Hindi drops the inherent 'a' schwa on word-final consonants (and before trailing
+    anusvara) in multi-character words (e.g. रमेश -> ramesh, पगार -> pagar).
+    """
     out: list[str] = []
     n = len(word)
     i = 0
@@ -175,11 +179,23 @@ _WORD_REPLACEMENTS: list[tuple[str, str]] = [
     (r"\bch+h?o?u+t+h?i+y?a?n?\b", "chhutti"),
     (r"\bsut+i+\b|\bsut+ya\b", "chhutti"),
     (r"\bchh?ot+i\b", "chhutti"),
+    (r"\bliv\b", "leave"),
+    (r"\b(?:ai|e)bs(?:e|a)nt\b", "absent"),
+    # English loanwords commonly transcribed in Devanagari
+    (r"\b(?:haph|haf)\s+de\b", "half day"),
+    (r"\b(?:phul|ful)\s+de\b", "full day"),
+    (r"\bk(?:ai|e)ns(?:i|a)l\b", "cancel"),
+    (r"\bkan(?:ph|f)a?rm[ae]?\b", "confirm"),
+    (r"\bana?du\b", "undo"),
+    (r"\bdilit\b", "delete"),
+    (r"\bs(?:ai|e)lari\b", "salary"),
     # Half / full day
     (r"\ba?adhe\b|\ba?adha\b|\bardh[ae]?\b|\bardhya\b", "aadha"),
     (r"\bp[ou]+r[ae]\b|\bpurna\b|\bpoorn\b", "poora"),
-    # Dates & time
-    (r"\bparaso+n?\b|\bparso+n?\b", "parso"),
+    (r"\bdi[vw]a?s(?:a)?\b", "din"),
+    # Dates & time (Hindi + Marathi)
+    (r"\bparaso+n?\b|\bparso+n?\b|\bpara?[vw]a\b", "parso"),
+    (r"\budyaa?\b", "tomorrow"),
     (r"\bkaal\b|\bkal\b", "kal"),
     (r"\baaj\b|\baj\b", "aaj"),
     (r"\btareekh\b|\btarikh\b|\btarik\b", "tareekh"),
@@ -201,37 +217,43 @@ _WORD_REPLACEMENTS: list[tuple[str, str]] = [
     (r"\baktubar\b|\bactubar\b|\boktubar\b", "october"),
     (r"\bna[vw]ambar\b|\bna[vw]amber\b|\bnovambar\b", "november"),
     (r"\bdisambar\b|\bdisamber\b", "december"),
-    # Indian number idioms & multipliers
+    # Indian number idioms, Devanagari short-vowel spellings & ASR slips
     (r"\bhajaa?r\b|\bhazaa?r\b", "hazaar"),
-    (r"\bdedh\b|\bderh\b|\bdehd\b|\bdead\b(?=\s+(?:sau|so|hazaar|hundred|thousand))", "dedh"),
-    (r"\bdha+i\b|\badha+i\b", "dhai"),
-    (r"\bsa[vw]a+\b", "sawa"),
-    (r"\bsaa?dhe\b|\bsadhe\b", "sadhe"),
-    (r"\bpau?ne\b|\bpone\b", "paune"),
+    (r"\bdedh?\b|\bderh\b|\bdehd\b|\bdead\b(?=\s+(?:sau|so|hazaar|hundred|thousand))", "dedh"),
+    (r"\bdha+i\b|\badha+i\b|\bdaa?i\b(?=\s+(?:sau|so|hazaar|hundred|thousand))", "dhai"),
+    (r"\bsa[vw]a+\b|\bsabaa?\b(?=\s+(?:sau|so|hazaar|ek|do|teen|tin|char|paanch|chhe|saat|aath|nau|\d))", "sawa"),
+    (r"\bsaa?dhe\b|\bsadhe\b|\bsaa?de\b(?=\s+(?:ek|do|teen|tin|char|paanch|chhe|saat|aath|nau|das|\d))", "sadhe"),
+    (r"\bpau?ne\b|\bpone\b|\bpau?na\b(?=\s+(?:sau|so|hazaar|ek|do|teen|tin|char|paanch|\d))", "paune"),
     (r"\bpa+nch\b|\bpanch\b", "paanch"),
     (r"\bchaa?r\b", "char"),
-    (r"\btaa?n\b", "teen"),
+    (r"\btaa?n\b|\btin\b", "teen"),
+    (r"\bchhah\b", "chhe"),
     (r"\bsaa?t\b", "saat"),
     (r"\baa?th\b", "aath"),
+    (r"\bunnis\b", "unnees"),
+    (r"\bbis\b", "bees"),
+    (r"\btis\b", "tees"),
     (r"\bpacha+s\b", "pachas"),
+    (r"\bsath\b", "saath"),
     (r"\bpandra+h?\b", "pandrah"),
     (r"\bgyara+h?\b", "gyarah"),
     (r"\bbara+h?\b", "barah"),
     (r"\blaa?kh\b|\blac\b", "lakh"),
-    # Currency & common verbs/particles
+    # Currency & common verbs/particles (Hindi + Marathi)
     (r"\brupai?y[ae]?\b|\brupe+s?\b|\brs\.?\b", "rupaye"),
     (r"\bhisaa?b\b", "hisaab"),
-    (r"\bbataa?o?\b", "batao"),
+    (r"\bbataa?o?\b|\bsaa?ngaa?\b", "batao"),
     (r"\bhataa?o?\b", "hatao"),
     (r"\bnahi+n?\b|\bnahi\b", "nahi"),
-    (r"\bhaa?n\b", "haan"),
+    (r"\bhaa?n\b|\bhoy\b", "haan"),
     (r"\bthee?k\b|\bthik\b", "theek"),
-    (r"\bsahe?i\b", "sahi"),
+    (r"\bsahe?i\b|\bbarobar\b", "sahi"),
+    (r"\bradda?\b", "cancel"),
     (r"\bdiyaa?\b|\bdia\b", "diya"),
     (r"\bkoh\b", "ko"),
     (r"\bnet\b(?=\s+(?:kal|aaj|parso|chhutti|aadha|poora))", "ne"),
-    (r"\bvetan\b|\bpagar\b|\btankhah\b|\btankhwah\b", "salary"),
-    (r"\bba+ki\b", "baaki"),
+    (r"\bvetan\b|\bpagaa?r(?:a?ch[aei])?\b|\btankhah\b|\btankhwah\b", "salary"),
+    (r"\bba+ki\b|\bshillak\b", "baaki"),
     (r"\bpichh?la\b|\bpichla\b", "last"),
     (r"\baakhiri\b|\bakhiri\b|\bakhri\b", "last"),
     (r"\bvala\b", "wala"),
@@ -239,6 +261,9 @@ _WORD_REPLACEMENTS: list[tuple[str, str]] = [
 ]
 
 _COMPILED_REPLACEMENTS = [(re.compile(pat), repl) for pat, repl in _WORD_REPLACEMENTS]
+_SO_SAU_RE = re.compile(
+    r"\b(dedh|dhai|sawa|sava|paune|pone|sadhe|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau)\s+so\b"
+)
 
 
 def normalize_utterance(raw_text: str) -> str:
@@ -251,12 +276,6 @@ def normalize_utterance(raw_text: str) -> str:
     text = text.lower()
     # Keep commas inside numbers (2,500) before removing stray punctuation
     text = re.sub(r"(?<=\d),(?=\d)", "", text)
-    # Normalize "so" -> "sau" ONLY when preceded by Indian fraction/number words
-    text = re.sub(
-        r"\b(dedh|dhai|sawa|sava|paune|pone|sadhe|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau)\s+so\b",
-        r"\1 sau",
-        text,
-    )
     # Replace punctuation except hyphens/apostrophes/dots inside numbers/commas for clause splitting
     text = re.sub(r"[?!।\"'()\[\]{}]", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
@@ -264,5 +283,7 @@ def normalize_utterance(raw_text: str) -> str:
     for pattern, replacement in _COMPILED_REPLACEMENTS:
         text = pattern.sub(replacement, text)
 
+    # Normalize "so" -> "sau" after fraction/number replacements (e.g. "सबा दो सो" -> "sawa do sau")
+    text = _SO_SAU_RE.sub(r"\1 sau", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text

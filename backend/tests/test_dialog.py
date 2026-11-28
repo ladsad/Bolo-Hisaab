@@ -133,3 +133,55 @@ def test_multi_entry_confirmed_with_one_yes():
     assert r2.state == "idle"
     assert len(r2.saved_entries) == 2
     assert len(r2.worker_messages) == 2
+
+
+def test_inline_corrections_amount_date_and_leave_type():
+    store = ClientStore()
+    r1 = process_turn(TurnRequest(utterance="Sunita ko do hazaar advance diya", today=TODAY), store)
+    assert r1.state == "confirm"
+
+    # Inline amount correction ("Nahi, 1500 tha")
+    r2 = process_turn(TurnRequest(utterance="Nahi, 1500 tha", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "confirm"
+    assert r2.pending.entries[0].amount == 1500
+    assert r2.pending.entries[0].staff_name == "Sunita"
+
+    # Inline date correction ("Nahi, parso")
+    r3 = process_turn(TurnRequest(utterance="Nahi, parso", today=TODAY, pending=r2.pending), store)
+    assert r3.state == "confirm"
+    assert r3.pending.entries[0].entry_date == "2026-11-26"
+
+    # Inline entry type correction ("Nahi, aadha din")
+    r4 = process_turn(TurnRequest(utterance="Nahi, aadha din", today=TODAY, pending=r3.pending), store)
+    assert r4.state == "confirm"
+    assert r4.pending.entries[0].entry_type == "half_leave"
+    assert r4.pending.entries[0].amount is None
+
+
+def test_multi_entry_ambiguous_name_and_missing_amount():
+    store = ClientStore()
+    # 2 entries where second has ambiguous name "Suni"
+    r1 = process_turn(
+        TurnRequest(utterance="Ramesh ne kal chhutti li aur Suni ko 1000 advance diya", today=TODAY),
+        store,
+    )
+    assert r1.state == "disambiguate_name"
+    assert r1.pending.active_index == 1
+
+    r2 = process_turn(TurnRequest(utterance="Sunita", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "confirm"
+    assert len(r2.pending.entries) == 2
+    assert r2.pending.entries[1].staff_name == "Sunita"
+
+    # 2 entries where second has missing amount
+    r3 = process_turn(
+        TurnRequest(utterance="Ramesh ne kal chhutti li aur Sunita ko advance diya", today=TODAY),
+        store,
+    )
+    assert r3.state == "ask_field"
+    assert r3.pending.missing_field == "amount"
+    assert r3.pending.active_index == 1
+
+    r4 = process_turn(TurnRequest(utterance="500", today=TODAY, pending=r3.pending), store)
+    assert r4.state == "confirm"
+    assert r4.pending.entries[1].amount == 500

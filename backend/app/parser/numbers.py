@@ -105,7 +105,11 @@ _EXPLICIT_DATE_PATTERN = re.compile(
 
 
 def _parse_word_sequence(tokens: list[str]) -> Optional[int]:
-    """Parse a contiguous run of Indian/English number words into an integer."""
+    """Parse a contiguous run of Indian/English number words into an integer.
+
+    Supports Indian fractional idioms: dedh=1.5x, dhai=2.5x, sawa=+0.25,
+    sadhe=+0.5, paune=-0.25 (e.g. paune teen sau = 2.75 * 100 = 275).
+    """
     if not tokens:
         return None
 

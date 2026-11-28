@@ -60,7 +60,7 @@ FUTURE_CUES = re.compile(
     r"karega|karegi|karunga|karungi|"
     r"chahiye|chahta|chahti|"
     r"aane\s+wala|aane\s+wali|agla|agle|agli|"
-    r"ghenar|yeil|rahel|"
+    r"ghenar|yeil|yenar|denar|asnar|rahel|"
     r"will|going\s+to|tomorrow|next"
     r")\b"
 )
@@ -73,6 +73,7 @@ PAST_CUES = re.compile(
     r"diya|di|diye|"
     r"kiya|ki\s+thi|ki\s+chhutti|"
     r"nahi\s+aaya|nahi\s+aayi|"
+    r"ghetli|ghetla|dila|dili|dile|hota|hoti|aali|aala|"
     r"took|gave|was|had|yesterday|pichle|last"
     r")\b"
 )

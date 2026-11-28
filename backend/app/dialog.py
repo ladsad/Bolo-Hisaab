@@ -403,7 +403,11 @@ def _handle_noise(pending: PendingContext) -> TurnResponse:
 
 
 def process_turn(request: TurnRequest, store: Store) -> TurnResponse:
-    """Process one voice/typed turn through the stateless dialog state machine."""
+    """Process one voice/typed turn through the stateless 8-state dialog machine.
+
+    States: idle, disambiguate_name, ask_field, confirm, confirm_large_advance,
+    correct_field, confirm_undo, confirm_add_staff.
+    """
     today = _parse_today(request.today)
     pending = request.pending.model_copy(deep=True) if request.pending else PendingContext()
     raw = (request.utterance or "").strip()
@@ -509,6 +513,13 @@ def process_turn(request: TurnRequest, store: Store) -> TurnResponse:
             )
         if pending.entries:
             target = pending.entries[min(pending.active_index, len(pending.entries) - 1)]
+            if len(pending.entries) > 1:
+                sm_target = match_staff(norm, staff_list)
+                if sm_target.matched:
+                    for dr in pending.entries:
+                        if dr.staff_id == sm_target.matched.id:
+                            target = dr
+                            break
             if _try_apply_inline_correction(target, raw, store, today):
                 pending.noise_count = 0
                 return _advance_draft_pipeline(pending, store, today)

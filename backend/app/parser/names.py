@@ -172,6 +172,32 @@ STOPWORDS: set[str] = (
         "maid",
         "guard",
         "cleaner",
+        "ghetli",
+        "ghetla",
+        "ghenar",
+        "dila",
+        "dili",
+        "dile",
+        "denar",
+        "hota",
+        "hoti",
+        "aali",
+        "aala",
+        "yenar",
+        "asnar",
+        "la",
+        "cha",
+        "chi",
+        "che",
+        "sanga",
+        "kadhun",
+        "taka",
+        "radda",
+        "shillak",
+        "barobar",
+        "hoy",
+        "aani",
+        "kiti",
     }
 )
 
@@ -275,8 +301,8 @@ def match_staff(normalized_text: str, staff_list: list[StaffMember]) -> StaffMat
         if len(role_matches) == 1:
             return StaffMatchResult(matched=role_matches[0], confidence=0.88)
 
-    # 4. Detect a likely unknown person name (token followed by Hindi postposition ne/ko/ka/ki/ke/ji)
-    postpos = re.search(r"\b([a-z]{3,})\s+(?:ne|ko|ka|ki|ke|ji)\b", normalized_text)
+    # 4. Detect a likely unknown person name (token followed by Hindi/Marathi postposition)
+    postpos = re.search(r"\b([a-z]{3,})\s+(?:ne|ko|ka|ki|ke|ji|la|cha|chi|che)\b", normalized_text)
     if postpos:
         cand = postpos.group(1)
         if cand not in STOPWORDS:
