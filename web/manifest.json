@@ -1,0 +1,8 @@
+{
+  "name": "Bolo Hisaab",
+  "short_name": "Bolo Hisaab",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#1e293b"
+}

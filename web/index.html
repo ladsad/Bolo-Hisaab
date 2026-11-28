@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1e293b" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Bolo Hisaab — Voice Mic Spike</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <h1>Bolo Hisaab</h1>
+        <p class="subtitle">Step 1 — Browser Voice &amp; TTS Verification</p>
+      </div>
+      <span id="health-pill" class="pill">Checking API…</span>
+    </header>
+
+    <section class="card">
+      <div class="row">
+        <label for="lang-select">Recognition Language</label>
+        <select id="lang-select">
+          <option value="hi-IN" selected>Hindi (hi-IN)</option>
+          <option value="en-IN">Indian English (en-IN)</option>
+          <option value="mr-IN">Marathi (mr-IN)</option>
+        </select>
+      </div>
+
+      <div class="mic-wrap">
+        <button id="mic-btn" class="mic-btn" type="button" aria-label="Start speaking">
+          <span class="mic-icon">🎤</span>
+          <span id="mic-label">Tap to Speak</span>
+        </button>
+        <p id="mic-status" class="status">Ready. Say: "Ramesh ne kal chhutti li"</p>
+      </div>
+
+      <div class="transcript-box">
+        <div class="label">Live / Raw Transcript</div>
+        <div id="live-transcript" class="transcript-text">—</div>
+      </div>
+
+      <div class="tts-row">
+        <button id="tts-hi" class="btn secondary" type="button">Test Hindi TTS</button>
+        <button id="tts-mr" class="btn secondary" type="button">Test Marathi TTS</button>
+        <button id="tts-en" class="btn secondary" type="button">Test English TTS</button>
+      </div>
+      <p id="tts-info" class="hint"></p>
+    </section>
+
+    <section class="card">
+      <div class="row">
+        <h2>Captured ASR Log</h2>
+        <div class="actions">
+          <button id="copy-log" class="btn small" type="button">Copy JSON</button>
+          <button id="clear-log" class="btn small secondary" type="button">Clear</button>
+        </div>
+      </div>
+      <p class="hint">Speak 8–10 Hinglish sentences below to record exact raw transcripts for parser rules.</p>
+      <ul class="prompts-list">
+        <li>Ramesh ne kal chhutti li</li>
+        <li>Sunita ko dhai hazaar advance diya</li>
+        <li>Sunil aadhe din ki chhutti</li>
+        <li>Ramesh ko paune teen sau rupaye diye</li>
+        <li>Last wala hata do</li>
+      </ul>
+      <div id="log-list" class="log-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Seeded Demo Staff (from FastAPI)</h2>
+      <div id="staff-list" class="staff-list">Loading…</div>
+    </section>
+
+    <footer class="footer">
+      Use Chrome or Safari and allow microphone access. Phone microphones require HTTPS (tunnel) or localhost.
+    </footer>
+  </main>
+
+  <script type="module" src="/static/js/mic_spike.js"></script>
+</body>
+</html>
