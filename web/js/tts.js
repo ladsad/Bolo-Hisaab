@@ -1,18 +1,25 @@
 let muted = false;
+let speaking = false;
 
 export function isMuted() {
   return muted;
 }
 
+export function isSpeaking() {
+  const nativeSpeaking = "speechSynthesis" in window ? window.speechSynthesis.speaking : false;
+  return speaking || nativeSpeaking;
+}
+
 export function toggleMute() {
   muted = !muted;
-  if (muted && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
+  if (muted) {
+    stopSpeaking();
   }
   return muted;
 }
 
 export function stopSpeaking() {
+  speaking = false;
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
@@ -40,11 +47,21 @@ function pickVoice(targetLang) {
 
 export function speakText(text, lang = "hi-IN", { onEnd, onStart } = {}) {
   if (muted || !text || !("speechSynthesis" in window)) {
+    speaking = false;
     if (onEnd) onEnd();
     return;
   }
 
   window.speechSynthesis.cancel();
+  speaking = true;
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    speaking = false;
+    if (onEnd) onEnd();
+  };
+
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = lang;
   utter.rate = 0.97;
@@ -56,14 +73,11 @@ export function speakText(text, lang = "hi-IN", { onEnd, onStart } = {}) {
   }
 
   utter.onstart = () => {
+    speaking = true;
     if (onStart) onStart();
   };
-  utter.onend = () => {
-    if (onEnd) onEnd();
-  };
-  utter.onerror = () => {
-    if (onEnd) onEnd();
-  };
+  utter.onend = finish;
+  utter.onerror = finish;
 
   window.speechSynthesis.speak(utter);
 }

@@ -45,11 +45,12 @@ def test_turn_lifecycle_ledger_undo_and_reset_parity(monkeypatch, tmp_path: Path
     assert health["storage"] == backend_mode
 
     # 1. Speak full-day leave -> confirm read-back
-    req1 = {"utterance": "Ramesh ne kal chhutti li", "source": "voice", "today": "2026-11-28"}
+    req1 = {"utterance": "रमेश ने कल छुट्टी ली", "source": "voice", "today": "2026-11-28"}
     if backend_mode == "client":
         req1["ledger"] = client_ledger
     t1 = client.post("/api/turn", json=req1).json()
     assert t1["state"] == "confirm"
+    assert t1["normalized_text"] == "ramesh ne kal chhutti li"
     if backend_mode == "client":
         client_ledger = t1["ledger"]
         assert client_ledger is not None
@@ -82,7 +83,7 @@ def test_turn_lifecycle_ledger_undo_and_reset_parity(monkeypatch, tmp_path: Path
         ).json()
         assert "ledger" in ledger
     assert len(ledger["entries"]) == 1
-    assert ledger["entries"][0]["raw_transcript"] == "Ramesh ne kal chhutti li"
+    assert ledger["entries"][0]["raw_transcript"] == "रमेश ने कल छुट्टी ली"
     ramesh_bd = next(b for b in ledger["breakdowns"] if b["staff_name"] == "Ramesh")
     assert ramesh_bd["net_payable"] == 23200
 

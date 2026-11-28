@@ -124,4 +124,5 @@ class TurnResponse(BaseModel):
     worker_messages: list[WorkerMessageBundle] = Field(default_factory=list)
     show_fallback_controls: bool = False
     parse_source: str = "rules"
+    normalized_text: str = ""
     ledger: Optional[LedgerSnapshot] = None

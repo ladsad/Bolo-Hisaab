@@ -15,6 +15,8 @@ export class VoiceRecognizer {
     this.finalBuffer = "";
     this.latestInterim = "";
     this.delivered = false;
+    this._isAuto = false;
+    this._manualStop = false;
 
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     this.supported = Boolean(SR);
@@ -41,9 +43,9 @@ export class VoiceRecognizer {
     }, SILENCE_MS);
   }
 
-  start() {
+  start({ isAuto = false } = {}) {
     if (!this.supported) {
-      if (this.onError) this.onError("unsupported");
+      if (this.onError) this.onError("unsupported", { isAuto });
       return false;
     }
     if (this.listening) {
@@ -54,6 +56,8 @@ export class VoiceRecognizer {
     this.finalBuffer = "";
     this.latestInterim = "";
     this.delivered = false;
+    this._isAuto = Boolean(isAuto);
+    this._manualStop = false;
 
     const rec = new this.SR();
     rec.lang = this.lang;
@@ -91,7 +95,11 @@ export class VoiceRecognizer {
     rec.onerror = (event) => {
       this._clearSilenceTimer();
       this.listening = false;
-      if (this.onError) this.onError(event.error || "speech-error");
+      const errCode = event.error || "speech-error";
+      if (errCode === "aborted" && this._manualStop) {
+        return;
+      }
+      if (this.onError) this.onError(errCode, { isAuto: this._isAuto });
     };
 
     rec.onend = () => {
@@ -111,13 +119,14 @@ export class VoiceRecognizer {
       return true;
     } catch (err) {
       this.listening = false;
-      if (this.onError) this.onError(err?.name || "start-failed");
+      if (this.onError) this.onError(err?.name || "start-failed", { isAuto: this._isAuto });
       return false;
     }
   }
 
   stop() {
     this._clearSilenceTimer();
+    this._manualStop = true;
     if (this.recognition && this.listening) {
       try {
         this.recognition.stop();

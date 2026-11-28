@@ -6,7 +6,7 @@ import {
   sendTurn,
 } from "./api.js";
 import { VoiceRecognizer } from "./speech.js";
-import { isMuted, speakText, stopSpeaking, toggleMute } from "./tts.js";
+import { isMuted, isSpeaking, speakText, stopSpeaking, toggleMute } from "./tts.js";
 import {
   renderCard,
   renderEntriesTab,
@@ -47,6 +47,7 @@ const els = {
   replyBanner: document.getElementById("reply-banner"),
   replyText: document.getElementById("reply-text"),
   btnReplayReply: document.getElementById("btn-replay-reply"),
+  btnReplayGreeting: document.getElementById("btn-replay-greeting"),
   cardContainer: document.getElementById("card-container"),
   workerPhoneContainer: document.getElementById("worker-phone-container"),
   tabStaff: document.getElementById("tab-staff"),
@@ -63,7 +64,35 @@ const els = {
   fbSubmitBtn: document.getElementById("fb-submit-btn"),
   btnCloseFallback: document.getElementById("btn-close-fallback"),
   btnOpenFallback: document.getElementById("btn-open-fallback"),
+  dbgRaw: document.getElementById("dbg-raw"),
+  dbgNorm: document.getElementById("dbg-norm"),
+  dbgState: document.getElementById("dbg-state"),
+  dbgSource: document.getElementById("dbg-source"),
 };
+
+function updateDebugDrawer({ raw, normalized, state, parseSource }) {
+  if (els.dbgRaw) els.dbgRaw.textContent = raw || "—";
+  if (els.dbgNorm) els.dbgNorm.textContent = normalized || "—";
+  if (els.dbgState) els.dbgState.textContent = state || "idle";
+  if (els.dbgSource) els.dbgSource.textContent = parseSource || "rules";
+}
+
+function startMicSafely({ isAuto = false } = {}) {
+  if (recognizer.listening) {
+    recognizer.stop();
+    return;
+  }
+  if (isSpeaking()) {
+    stopSpeaking();
+    setTimeout(() => {
+      if (!isSpeaking() && !recognizer.listening) {
+        recognizer.start({ isAuto });
+      }
+    }, 100);
+    return;
+  }
+  recognizer.start({ isAuto });
+}
 
 function setStateBadge(state, listening = false) {
   els.stateBadge.className = "state-badge";
@@ -109,14 +138,16 @@ const recognizer = new VoiceRecognizer({
       handleUtterance("", "voice");
     }
   },
-  onError: (err) => {
+  onError: (err, { isAuto = false } = {}) => {
     els.micBtn.classList.remove("listening");
     setStateBadge(appState.pending?.state || "idle", false);
     if (err === "unsupported") {
       els.micHint.textContent = "Browser speech unavailable here — use Chrome/Safari or type below.";
       els.fallbackPanel.classList.remove("hidden");
-    } else if (err === "not-allowed" || err === "service-not-allowed") {
-      els.micHint.textContent = "Microphone blocked. Allow mic permission or use typed backup.";
+    } else if (err === "not-allowed" || err === "service-not-allowed" || err === "NotAllowedError") {
+      els.micHint.textContent = isAuto
+        ? "Tap mic to reply (auto-listen blocked by browser)"
+        : "Microphone blocked. Allow mic permission or use typed backup.";
     } else if (err === "no-speech") {
       handleUtterance("", "voice");
     } else {
@@ -180,6 +211,12 @@ async function handleUtterance(utterance, source = "voice") {
     els.replyBanner.classList.remove("hidden");
     els.replyText.textContent = res.reply_text;
     setStateBadge(res.state, false);
+    updateDebugDrawer({
+      raw: utterance || "(silence)",
+      normalized: res.normalized_text || "",
+      state: res.state,
+      parseSource: res.parse_source || "rules",
+    });
 
     if (res.show_fallback_controls) {
       els.fallbackPanel.classList.remove("hidden");
@@ -188,7 +225,11 @@ async function handleUtterance(utterance, source = "voice") {
     renderCard(els.cardContainer, res.card, (cmd) => handleUtterance(cmd, "chip"));
 
     if (res.worker_messages && res.worker_messages.length) {
-      renderWorkerMessages(els.workerPhoneContainer, res.worker_messages);
+      renderWorkerMessages(els.workerPhoneContainer, res.worker_messages, {
+        onBeforeSpeak: () => {
+          if (recognizer.listening) recognizer.stop();
+        },
+      });
     } else if (res.state !== "idle") {
       els.workerPhoneContainer.classList.add("hidden");
     }
@@ -213,9 +254,11 @@ async function handleUtterance(utterance, source = "voice") {
           source === "voice" &&
           els.chkAutoListen.checked &&
           recognizer.supported &&
+          !isSpeaking() &&
+          !recognizer.listening &&
           (FOLLOWUP_STATES.has(res.state) || (res.card?.type === "error" && !res.show_fallback_controls))
         ) {
-          recognizer.start();
+          recognizer.start({ isAuto: true });
         }
       },
     });
@@ -228,13 +271,19 @@ async function handleUtterance(utterance, source = "voice") {
 
 function wireEvents() {
   els.micBtn.addEventListener("click", () => {
-    stopSpeaking();
-    if (recognizer.listening) {
-      recognizer.stop();
-    } else {
-      recognizer.start();
-    }
+    startMicSafely({ isAuto: false });
   });
+
+  if (els.btnReplayGreeting) {
+    els.btnReplayGreeting.addEventListener("click", () => {
+      if (recognizer.listening) recognizer.stop();
+      if (isMuted()) {
+        els.micHint.textContent = "Voice output is muted — tap 🔊 in the top bar to unmute.";
+        return;
+      }
+      speakText("Boliye, kya likhna hai?", "hi-IN");
+    });
+  }
 
   els.typedForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -260,6 +309,11 @@ function wireEvents() {
 
   els.btnReplayReply.addEventListener("click", () => {
     if (appState.lastReplyText) {
+      if (recognizer.listening) recognizer.stop();
+      if (isMuted()) {
+        els.micHint.textContent = "Voice output is muted — tap 🔊 in the top bar to unmute.";
+        return;
+      }
       speakText(appState.lastReplyText, appState.lastReplyLang);
     }
   });
@@ -267,6 +321,7 @@ function wireEvents() {
   els.btnMute.addEventListener("click", () => {
     const nowMuted = toggleMute();
     els.btnMute.textContent = nowMuted ? "🔇" : "🔊";
+    els.btnMute.setAttribute("aria-pressed", String(nowMuted));
   });
 
   els.btnReset.addEventListener("click", async () => {
@@ -278,6 +333,7 @@ function wireEvents() {
     els.replyBanner.classList.add("hidden");
     els.transcriptText.textContent = "Demo reset! Tap mic and say: “Ramesh ne kal chhutti li”";
     setStateBadge("idle", false);
+    updateDebugDrawer({ raw: "—", normalized: "—", state: "idle", parseSource: "rules" });
     await refreshLedger();
   });
 

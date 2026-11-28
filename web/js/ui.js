@@ -141,7 +141,7 @@ export function renderCard(container, card, onQuickCommand) {
   });
 }
 
-export function renderWorkerMessages(container, bundles) {
+export function renderWorkerMessages(container, bundles, { onBeforeSpeak } = {}) {
   if (!bundles || !bundles.length) {
     container.classList.add("hidden");
     container.innerHTML = "";
@@ -213,6 +213,7 @@ export function renderWorkerMessages(container, bundles) {
           wave.classList.remove("playing");
           return;
         }
+        if (onBeforeSpeak) onBeforeSpeak();
         playing = true;
         playBtn.textContent = "■";
         wave.classList.add("playing");

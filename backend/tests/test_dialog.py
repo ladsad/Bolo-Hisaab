@@ -9,6 +9,7 @@ def test_happy_path_leave_confirm_and_worker_messages():
     store = ClientStore()
     r1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
     assert r1.state == "confirm"
+    assert r1.normalized_text == "ramesh ne kal chhutti li"
     assert len(store.list_entries()) == 0  # nothing saved before confirmation
 
     r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)

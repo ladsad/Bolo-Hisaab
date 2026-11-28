@@ -36,7 +36,16 @@
       <!-- Primary Voice Stage -->
       <section class="voice-stage" aria-label="Voice input">
         <div class="greeting-row">
-          <p class="prompt-heading" id="prompt-heading">Boliye, kya likhna hai?</p>
+          <div class="greeting-left">
+            <p class="prompt-heading" id="prompt-heading">Boliye, kya likhna hai?</p>
+            <button
+              type="button"
+              id="btn-replay-greeting"
+              class="icon-btn small greeting-replay-btn"
+              title="Play spoken greeting"
+              aria-label="Play spoken greeting"
+            >🔊</button>
+          </div>
           <span class="state-badge" id="state-badge">Ready</span>
         </div>
 
@@ -65,6 +74,28 @@
           <span class="transcript-label">Live transcript</span>
           <p class="transcript-text" id="transcript-text">Tap the mic and say: “Ramesh ne kal chhutti li”</p>
         </div>
+
+        <details class="debug-drawer" id="voice-debug-drawer">
+          <summary>Voice Debug</summary>
+          <div class="debug-grid">
+            <div class="debug-item">
+              <span class="debug-key">Raw ASR transcript</span>
+              <code class="debug-val" id="dbg-raw">—</code>
+            </div>
+            <div class="debug-item">
+              <span class="debug-key">Normalized text</span>
+              <code class="debug-val" id="dbg-norm">—</code>
+            </div>
+            <div class="debug-item">
+              <span class="debug-key">Dialog state</span>
+              <code class="debug-val" id="dbg-state">idle</code>
+            </div>
+            <div class="debug-item">
+              <span class="debug-key">Parse source</span>
+              <code class="debug-val" id="dbg-source">rules</code>
+            </div>
+          </div>
+        </details>
 
         <!-- Backup typed input -->
         <form id="typed-form" class="typed-form">

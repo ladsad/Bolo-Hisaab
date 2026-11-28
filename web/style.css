@@ -31,16 +31,19 @@ html, body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
   font-size: 16px;
   line-height: 1.45;
+  overflow-x: hidden;
 }
 
 .app-shell {
   max-width: 480px;
+  width: 100%;
   min-height: 100vh;
   margin: 0 auto;
   background: var(--bg);
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.09);
+  overflow-x: hidden;
 }
 
 .topbar {
@@ -93,7 +96,9 @@ html, body {
   color: #fff;
   border: 0;
   border-radius: 10px;
-  padding: 7px 10px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 7px 12px;
   font-size: 1rem;
   cursor: pointer;
 }
@@ -103,7 +108,9 @@ html, body {
   color: var(--primary);
   font-size: 0.85rem;
   font-weight: 600;
-  padding: 5px 10px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px 12px;
 }
 
 .text-btn {
@@ -111,7 +118,8 @@ html, body {
   color: #fff;
   border: 0;
   border-radius: 10px;
-  padding: 7px 11px;
+  min-height: 48px;
+  padding: 7px 14px;
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -164,6 +172,17 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.greeting-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.greeting-replay-btn {
+  flex-shrink: 0;
 }
 
 .prompt-heading {
@@ -307,6 +326,58 @@ html, body {
   font-weight: 600;
   color: var(--ink);
   min-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.debug-drawer {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  background: #f8f5ef;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+}
+
+.debug-drawer summary {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.debug-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.debug-item {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  min-width: 0;
+}
+
+.debug-key {
+  display: block;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.debug-val {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
 }
 
 .typed-form {
@@ -316,6 +387,8 @@ html, body {
 
 .typed-form input {
   flex: 1;
+  min-width: 0;
+  min-height: 48px;
   padding: 11px 12px;
   border-radius: 12px;
   border: 1.5px solid var(--border);
@@ -334,6 +407,7 @@ html, body {
   color: #fff;
   border: none;
   border-radius: 12px;
+  min-height: 48px;
   padding: 11px 16px;
   font-size: 0.95rem;
   font-weight: 700;
@@ -345,6 +419,7 @@ html, body {
   color: var(--ink);
   border: 1.5px solid var(--border);
   border-radius: 12px;
+  min-height: 48px;
   padding: 11px 16px;
   font-size: 0.95rem;
   font-weight: 700;
@@ -356,6 +431,7 @@ html, body {
   color: #fff;
   border: none;
   border-radius: 12px;
+  min-height: 48px;
   padding: 11px 16px;
   font-size: 0.95rem;
   font-weight: 700;
@@ -437,6 +513,7 @@ html, body {
 .fb-btn, .fb-amt {
   flex: 1;
   min-width: 84px;
+  min-height: 48px;
   padding: 12px 10px;
   border-radius: 12px;
   border: 2px solid var(--border);
@@ -489,6 +566,7 @@ html, body {
   font-size: 1.04rem;
   font-weight: 600;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 /* Cards */
@@ -625,8 +703,8 @@ html, body {
 }
 
 .play-vn-btn {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: none;
   background: #128c7e;
@@ -682,6 +760,7 @@ html, body {
   color: #fff;
   border: none;
   border-radius: 10px;
+  min-height: 48px;
   padding: 9px 14px;
   font-weight: 700;
   font-size: 0.88rem;
@@ -709,6 +788,7 @@ html, body {
 
 .tab-btn {
   flex: 1;
+  min-height: 48px;
   background: var(--surface-alt);
   border: none;
   border-radius: 10px;
@@ -790,6 +870,7 @@ html, body {
   font-size: 0.8rem;
   color: var(--muted);
   font-style: italic;
+  overflow-wrap: anywhere;
 }
 
 .badge-tag {

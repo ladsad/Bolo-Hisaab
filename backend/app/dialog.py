@@ -408,10 +408,16 @@ def process_turn(request: TurnRequest, store: Store) -> TurnResponse:
     States: idle, disambiguate_name, ask_field, confirm, confirm_large_advance,
     correct_field, confirm_undo, confirm_add_staff.
     """
-    today = _parse_today(request.today)
-    pending = request.pending.model_copy(deep=True) if request.pending else PendingContext()
     raw = (request.utterance or "").strip()
     norm = normalize_utterance(raw)
+    response = _process_turn_core(request, store, raw, norm)
+    response.normalized_text = norm
+    return response
+
+
+def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) -> TurnResponse:
+    today = _parse_today(request.today)
+    pending = request.pending.model_copy(deep=True) if request.pending else PendingContext()
     staff_list = store.list_staff()
 
     if not raw or not norm:
