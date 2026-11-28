@@ -221,8 +221,14 @@ _WORD_REPLACEMENTS: list[tuple[str, str]] = [
     (r"\bhajaa?r\b|\bhazaa?r\b", "hazaar"),
     (r"\bdedh?\b|\bderh\b|\bdehd\b|\bdead\b(?=\s+(?:sau|so|hazaar|hundred|thousand))", "dedh"),
     (r"\bdha+i\b|\badha+i\b|\bdaa?i\b(?=\s+(?:sau|so|hazaar|hundred|thousand))", "dhai"),
-    (r"\bsa[vw]a+\b|\bsabaa?\b(?=\s+(?:sau|so|hazaar|ek|do|teen|tin|char|paanch|chhe|saat|aath|nau|\d))", "sawa"),
-    (r"\bsaa?dhe\b|\bsadhe\b|\bsaa?de\b(?=\s+(?:ek|do|teen|tin|char|paanch|chhe|saat|aath|nau|das|\d))", "sadhe"),
+    (
+        r"\bsa[vw]a+\b|\bsabaa?\b(?=\s+(?:sau|so|hazaar|ek|do|teen|tin|char|paanch|chhe|saat|aath|nau|\d))",
+        "sawa",
+    ),
+    (
+        r"\bsaa?dhe\b|\bsadhe\b|\bsaa?de\b(?=\s+(?:ek|do|teen|tin|char|paanch|chhe|saat|aath|nau|das|\d))",
+        "sadhe",
+    ),
     (r"\bpau?ne\b|\bpone\b|\bpau?na\b(?=\s+(?:sau|so|hazaar|ek|do|teen|tin|char|paanch|\d))", "paune"),
     (r"\bpa+nch\b|\bpanch\b", "paanch"),
     (r"\bchaa?r\b", "char"),

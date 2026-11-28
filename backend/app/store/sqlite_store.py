@@ -84,14 +84,16 @@ class SQLiteStore(Store):
     def list_staff(self) -> list[StaffMember]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT id, name, role, monthly_salary, advance_recovery_monthly, worker_lang FROM staff ORDER BY rowid ASC"
+                "SELECT id, name, role, monthly_salary, advance_recovery_monthly, worker_lang "
+                "FROM staff ORDER BY rowid ASC"
             ).fetchall()
         return [StaffMember(**dict(r)) for r in rows]
 
     def get_staff(self, staff_id: str) -> Optional[StaffMember]:
         with self._connect() as conn:
             row = conn.execute(
-                "SELECT id, name, role, monthly_salary, advance_recovery_monthly, worker_lang FROM staff WHERE id = ?",
+                "SELECT id, name, role, monthly_salary, advance_recovery_monthly, worker_lang "
+                "FROM staff WHERE id = ?",
                 (staff_id,),
             ).fetchone()
         return StaffMember(**dict(row)) if row else None
@@ -136,8 +138,8 @@ class SQLiteStore(Store):
 
     def list_entries(self, include_undone: bool = False) -> list[LedgerEntry]:
         query = (
-            "SELECT id, staff_id, staff_name, entry_type, entry_date, amount, raw_transcript, created_at, undone "
-            "FROM entries "
+            "SELECT id, staff_id, staff_name, entry_type, entry_date, amount, "
+            "raw_transcript, created_at, undone FROM entries "
         )
         if not include_undone:
             query += "WHERE undone = 0 "
@@ -162,8 +164,8 @@ class SQLiteStore(Store):
     def get_entry(self, entry_id: str) -> Optional[LedgerEntry]:
         with self._connect() as conn:
             r = conn.execute(
-                "SELECT id, staff_id, staff_name, entry_type, entry_date, amount, raw_transcript, created_at, undone "
-                "FROM entries WHERE id = ?",
+                "SELECT id, staff_id, staff_name, entry_type, entry_date, amount, "
+                "raw_transcript, created_at, undone FROM entries WHERE id = ?",
                 (entry_id,),
             ).fetchone()
         if not r:
@@ -194,7 +196,10 @@ class SQLiteStore(Store):
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO entries (id, staff_id, staff_name, entry_type, entry_date, amount, raw_transcript, created_at, undone)
+                INSERT INTO entries (
+                    id, staff_id, staff_name, entry_type, entry_date,
+                    amount, raw_transcript, created_at, undone
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 """,
                 (
@@ -223,7 +228,8 @@ class SQLiteStore(Store):
     def get_last_active_entry(self) -> Optional[LedgerEntry]:
         with self._connect() as conn:
             r = conn.execute(
-                "SELECT id, staff_id, staff_name, entry_type, entry_date, amount, raw_transcript, created_at, undone "
+                "SELECT id, staff_id, staff_name, entry_type, entry_date, amount, "
+                "raw_transcript, created_at, undone "
                 "FROM entries WHERE undone = 0 ORDER BY seq DESC LIMIT 1"
             ).fetchone()
         if not r:

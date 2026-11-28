@@ -145,7 +145,10 @@ def _advance_draft_pipeline(
             pending.state = "ask_field"
             pending.missing_field = "entry_type"
             return TurnResponse(
-                reply_text=f"{draft.staff_name} ke liye kya likhna hai — poore din ki chhutti, aadhe din ki chhutti, ya advance?",
+                reply_text=(
+                    f"{draft.staff_name} ke liye kya likhna hai — "
+                    "poore din ki chhutti, aadhe din ki chhutti, ya advance?"
+                ),
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "entry_type", "staff_name": draft.staff_name},
@@ -261,7 +264,8 @@ def _handle_summary(clause: ParsedClause, store: Store, today: date) -> TurnResp
         staff = clause.staff_match.matched
         bd = compute_salary_breakdown(staff, all_entries, month_key)
         adv_note = (
-            f" Advance recovery {_fmt_inr(bd.advance_recovery)} aur carry-forward {_fmt_inr(bd.advance_carry_forward)}."
+            f" Advance recovery {_fmt_inr(bd.advance_recovery)} aur "
+            f"carry-forward {_fmt_inr(bd.advance_carry_forward)}."
             if bd.total_advance_outstanding > 0
             else ""
         )
@@ -285,7 +289,10 @@ def _handle_summary(clause: ParsedClause, store: Store, today: date) -> TurnResp
             reply = "Abhi kisi bhi staff par koi advance baaki nahi hai."
         else:
             parts = [
-                f"{b.staff_name} par {_fmt_inr(b.total_advance_outstanding)} (agale mahine carry-forward {_fmt_inr(b.advance_carry_forward)})"
+                (
+                    f"{b.staff_name} par {_fmt_inr(b.total_advance_outstanding)} "
+                    f"(agale mahine carry-forward {_fmt_inr(b.advance_carry_forward)})"
+                )
                 for b in owing
             ]
             reply = "Advance baaki: " + "; ".join(parts) + "."
@@ -363,7 +370,11 @@ def _try_apply_inline_correction(
         draft.entry_type = "half_leave"
         draft.amount = None
         changed = True
-    elif any(w in norm for w in ("poora", "full", "chhutti", "leave")) and "aadha" not in norm and "half" not in norm:
+    elif (
+        any(w in norm for w in ("poora", "full", "chhutti", "leave"))
+        and "aadha" not in norm
+        and "half" not in norm
+    ):
         if draft.entry_type != "full_leave":
             draft.entry_type = "full_leave"
             draft.amount = None
@@ -443,7 +454,8 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 return TurnResponse(
                     reply_text=(
                         f"Dhyan dein: {st0.name} ke liye {_fmt_inr(dr0.amount or 0)} bada advance hai "
-                        f"(₹5,000 ya mahine ke vetan ke aadhe se zyada). Pakka darj karna hai? Haan ya Nahi bolein."
+                        "(₹5,000 ya mahine ke vetan ke aadhe se zyada). "
+                        "Pakka darj karna hai? Haan ya Nahi bolein."
                     ),
                     state="confirm_large_advance",
                     pending=pending,
@@ -471,11 +483,15 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 if _try_apply_inline_correction(pending.entries[0], raw, store, today):
                     return _advance_draft_pipeline(pending, store, today)
             pending.state = "correct_field"
+            items = _build_confirm_card(pending.entries, store, today)["items"]
             return TurnResponse(
-                reply_text="Kya galat hai? Naam, tareekh, rakam, ya chhutti ka prakar bolein — ya cancel bolein.",
+                reply_text=(
+                    "Kya galat hai? Naam, tareekh, rakam, ya chhutti ka prakar bolein "
+                    "— ya cancel bolein."
+                ),
                 state="correct_field",
                 pending=pending,
-                card={"type": "correct_field", "items": _build_confirm_card(pending.entries, store, today)["items"]},
+                card={"type": "correct_field", "items": items},
             )
 
         # User spoke a direct field correction without saying "nahi" (e.g. "2000 tha")
@@ -635,7 +651,10 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 if dr.entry_type:
                     return _advance_draft_pipeline(pending, store, today)
                 return TurnResponse(
-                    reply_text=f"{member.name} ({_fmt_inr(member.monthly_salary)}/mahina) staff list mein jud gaye hain.",
+                    reply_text=(
+                        f"{member.name} ({_fmt_inr(member.monthly_salary)}/mahina) "
+                        "staff list mein jud gaye hain."
+                    ),
                     state="idle",
                     pending=PendingContext(state="idle"),
                     card={"type": "staff_added", "staff": member.model_dump()},
@@ -779,11 +798,12 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             "advance": f"{_fmt_inr(last.amount)} advance",
         }[last.entry_type]
         next_pending = PendingContext(state="confirm_undo", undo_entry_id=last.id)
+        date_lbl = format_date_hi(d, today)
         return TurnResponse(
-            reply_text=f"Aakhiri entry hatayein? {last.staff_name}, {type_lbl}, {format_date_hi(d, today)}. Sahi hai?",
+            reply_text=f"Aakhiri entry hatayein? {last.staff_name}, {type_lbl}, {date_lbl}. Sahi hai?",
             state="confirm_undo",
             pending=next_pending,
-            card={"type": "confirm_undo", "entry": last.model_dump(), "date_label": format_date_hi(d, today)},
+            card={"type": "confirm_undo", "entry": last.model_dump(), "date_label": date_lbl},
             parse_source=parse_source,
         )
 
@@ -793,7 +813,8 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
 
     # Explicit add-staff utterance
     if first.intent == "add_staff":
-        cand_name = first.staff_match.unknown_name or (first.staff_match.matched.name if first.staff_match.matched else None)
+        matched_name = first.staff_match.matched.name if first.staff_match.matched else None
+        cand_name = first.staff_match.unknown_name or matched_name
         if not cand_name:
             return TurnResponse(
                 reply_text="Naye staff ka naam kya hai?",

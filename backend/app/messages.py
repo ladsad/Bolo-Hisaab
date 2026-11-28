@@ -173,17 +173,22 @@ def build_worker_message_bundle(
             if breakdown.advance_carry_forward > 0
             else "No advance balance will carry forward."
         )
+        d_hi = _date_phrase(d, today, "hi")
+        d_mr = _date_phrase(d, today, "mr")
+        d_en = _date_phrase(d, today, "en")
+        adv_amt = _fmt_inr(entry.amount)
+        rec_amt = _fmt_inr(breakdown.advance_recovery)
         hi_text = (
-            f"नमस्ते {staff.name} जी, {_date_phrase(d, today, 'hi')} को {_fmt_inr(entry.amount)} एडवांस दर्ज हो गया है। "
-            f"इस महीने {_fmt_inr(breakdown.advance_recovery)} कटेंगे। {carry_hi} बाकी वेतन {net_str} है।"
+            f"नमस्ते {staff.name} जी, {d_hi} को {adv_amt} एडवांस दर्ज हो गया है। "
+            f"इस महीने {rec_amt} कटेंगे। {carry_hi} बाकी वेतन {net_str} है।"
         )
         mr_text = (
-            f"नमस्कार {staff.name} जी, {_date_phrase(d, today, 'mr')} ला {_fmt_inr(entry.amount)} एडवांस नोंदवला आहे. "
-            f"या महिन्यात {_fmt_inr(breakdown.advance_recovery)} कापले जातील. {carry_mr} शिल्लक पगार {net_str} आहे."
-        )
+            f"नमस्कार {staff.name} जी, {d_mr} ला {adv_amt} एडवांस नोंदवला आहे. "
+            f"या महिन्यात {rec_amt} कापले जातील। {carry_mr} शिल्लक पगार {net_str} आहे."
+        ).replace("।", ".")
         en_text = (
-            f"Hello {staff.name}, an advance of {_fmt_inr(entry.amount)} on {_date_phrase(d, today, 'en')} is recorded. "
-            f"{_fmt_inr(breakdown.advance_recovery)} will be recovered this month. {carry_en} Net payable: {net_str}."
+            f"Hello {staff.name}, an advance of {adv_amt} on {d_en} is recorded. "
+            f"{rec_amt} will be recovered this month. {carry_en} Net payable: {net_str}."
         )
 
     variants: dict[WorkerLang, WorkerMessageVariant] = {

@@ -80,7 +80,7 @@ def test_large_advance_requires_second_confirmation():
 def test_undo_with_readback_confirmation():
     store = ClientStore()
     r1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
-    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
     assert len(store.list_entries()) == 1
 
     r3 = process_turn(TurnRequest(utterance="Last wala hata do", today=TODAY), store)

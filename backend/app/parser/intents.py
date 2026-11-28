@@ -83,7 +83,7 @@ def is_noise(raw_text: str, normalized_text: str) -> bool:
         return True
     if all(t in _FILLER_ONLY for t in tokens):
         return True
-    # Single very short meaningless noise token (but keep valid 1-word answers like "haan", "no", "500", "sunita")
+    # Keep valid 1-word answers like "haan", "no", "500", "sunita"
     if len(tokens) == 1 and len(tokens[0]) <= 1 and not tokens[0].isdigit():
         return True
     return False
@@ -135,7 +135,12 @@ def split_multi_entries(normalized_text: str, staff_list: list[StaffMember]) -> 
     return [normalized_text]
 
 
-def _classify_clause(clause_norm: str, raw_clause: str, staff_list: list[StaffMember], today: date) -> ParsedClause:
+def _classify_clause(
+    clause_norm: str,
+    raw_clause: str,
+    staff_list: list[StaffMember],
+    today: date,
+) -> ParsedClause:
     if is_noise(raw_clause, clause_norm):
         return ParsedClause(
             intent="noise",
@@ -159,9 +164,11 @@ def _classify_clause(clause_norm: str, raw_clause: str, staff_list: list[StaffMe
             confidence=0.95,
         )
 
-    # 2. Summary / spoken question intent (including interrogatives like "kitna dena hai?" / "kiti baaki?")
-    if _INTERROGATIVE_SUMMARY_RE.search(clause_norm) and _SUMMARY_TOPIC_RE.search(clause_norm) and not re.search(
-        r"\b(?:diya|diye|dila|dili|li|liya)\b", clause_norm
+    # 2. Summary / spoken question intent (e.g. "kitna dena hai?" / "kiti baaki?")
+    if (
+        _INTERROGATIVE_SUMMARY_RE.search(clause_norm)
+        and _SUMMARY_TOPIC_RE.search(clause_norm)
+        and not re.search(r"\b(?:diya|diye|dila|dili|li|liya)\b", clause_norm)
     ):
         return ParsedClause(
             intent="summary",
@@ -171,7 +178,11 @@ def _classify_clause(clause_norm: str, raw_clause: str, staff_list: list[StaffMe
             raw_clause=raw_clause,
             confidence=0.93,
         )
-    if _SUMMARY_PATTERN.search(clause_norm) and not _ADVANCE_PATTERN.search(clause_norm) and not _HALF_LEAVE_PATTERN.search(clause_norm):
+    if (
+        _SUMMARY_PATTERN.search(clause_norm)
+        and not _ADVANCE_PATTERN.search(clause_norm)
+        and not _HALF_LEAVE_PATTERN.search(clause_norm)
+    ):
         return ParsedClause(
             intent="summary",
             staff_match=staff_res,
@@ -180,7 +191,10 @@ def _classify_clause(clause_norm: str, raw_clause: str, staff_list: list[StaffMe
             raw_clause=raw_clause,
             confidence=0.92,
         )
-    if re.search(r"\b(?:who\s+owes|advance\s+kitna|kitna\s+advance|kis\s+par\s+advance|sabka\s+hisaab|hisaab\s+batao?)\b", clause_norm):
+    if re.search(
+        r"\b(?:who\s+owes|advance\s+kitna|kitna\s+advance|kis\s+par\s+advance|sabka\s+hisaab|hisaab\s+batao?)\b",
+        clause_norm,
+    ):
         return ParsedClause(
             intent="summary",
             staff_match=staff_res,
@@ -241,7 +255,8 @@ def _classify_clause(clause_norm: str, raw_clause: str, staff_list: list[StaffMe
         )
 
     # Implicit advance: staff + monetary amount >= 50 without leave words (e.g. "Sunita 1500")
-    if (staff_res.matched or staff_res.ambiguous or staff_res.unknown_name) and amount is not None and amount >= 50:
+    has_staff = staff_res.matched or staff_res.ambiguous or staff_res.unknown_name
+    if has_staff and amount is not None and amount >= 50:
         return ParsedClause(
             intent="advance",
             staff_match=staff_res,

@@ -146,7 +146,8 @@ def _parse_word_sequence(tokens: list[str]) -> Optional[int]:
                 consumed_any = True
                 continue
             if i + 1 < n and (tokens[i + 1] in UNIT_WORDS or tokens[i + 1].isdigit()):
-                num = float(UNIT_WORDS[tokens[i + 1]]) if tokens[i + 1] in UNIT_WORDS else float(tokens[i + 1])
+                nxt = tokens[i + 1]
+                num = float(UNIT_WORDS[nxt]) if nxt in UNIT_WORDS else float(nxt)
                 if i + 2 < n and tokens[i + 2] in MULTIPLIERS:
                     # sawa do sau = 2.25 * 100 = 225; paune teen sau = 2.75 * 100 = 275
                     total += (num + offset) * MULTIPLIERS[tokens[i + 2]]

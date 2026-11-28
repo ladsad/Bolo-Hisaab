@@ -139,7 +139,8 @@ def main() -> int:
                 fh.write(report + "\n")
 
     if accuracy < args.min_accuracy:
-        print(f"\nERROR: Accuracy {accuracy:.1f}% is below threshold {args.min_accuracy:.1f}%", file=sys.stderr)
+        msg = f"\nERROR: Accuracy {accuracy:.1f}% is below threshold {args.min_accuracy:.1f}%"
+        print(msg, file=sys.stderr)
         return 1
     return 0
 

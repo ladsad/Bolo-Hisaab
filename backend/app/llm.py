@@ -15,7 +15,8 @@ def is_llm_configured() -> bool:
     if api_key and not api_key.startswith("your-"):
         return True
     # Allow local keyless OpenAI-compatible runtimes (e.g., Ollama / llama.cpp) if explicitly pointed
-    if base_url and any(host in base_url for host in ("localhost", "127.0.0.1", "ollama", "host.docker.internal")):
+    local_hosts = ("localhost", "127.0.0.1", "ollama", "host.docker.internal")
+    if base_url and any(host in base_url for host in local_hosts):
         return True
     return False
 

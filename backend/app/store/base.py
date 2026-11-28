@@ -5,7 +5,6 @@ from typing import Optional
 
 from ..models import EntryType, LedgerEntry, LedgerSnapshot, StaffMember, WorkerLang
 
-
 DEFAULT_DEMO_STAFF: list[StaffMember] = [
     StaffMember(
         id="ramesh",

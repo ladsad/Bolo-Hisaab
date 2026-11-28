@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  lint-and-guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check no secret or local files are tracked
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$|\.db$|\.sqlite|^docs/'; then
+            echo "ERROR: Local/secret files must not be tracked in git!"
+            exit 1
+          fi
+          test -f .env.example
+
+      - name: Verify .env.example contains no real secrets
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          for line in Path(".env.example").read_text(encoding="utf-8").splitlines():
+              line = line.strip()
+              if not line or line.startswith("#") or "=" not in line:
+                  continue
+              key, val = line.split("=", 1)
+              if key in {"WISPR_API_KEY", "LLM_API_KEY"} and val and not val.startswith("your-"):
+                  raise SystemExit(f"Real secret detected in .env.example for {key}")
+          print(".env.example verified clean")
+          EOF
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Ruff lint
+        run: |
+          pip install --no-cache-dir ruff
+          ruff check backend scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JS syntax
+        run: |
+          for f in web/js/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+  test-and-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt pytest-cov
+
+      - name: Run pytest with coverage gate
+        run: |
+          pytest -v --cov=backend/app --cov-report=term-missing --cov-fail-under=80
+
+      - name: Run parser benchmark and write job summary
+        run: |
+          python scripts/eval_parser.py --github-summary
+
+  docker-zero-key-smoke:
+    runs-on: ubuntu-latest
+    needs: [lint-and-guardrails, test-and-eval]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify zero .env file exists
+        run: test ! -f .env
+
+      - name: Start container with zero secret keys
+        run: docker compose up -d --build
+
+      - name: Run end-to-end zero-key smoke test
+        run: python3 scripts/smoke_test.py http://localhost:8000
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down Docker stack
+        if: always()
+        run: docker compose down -v

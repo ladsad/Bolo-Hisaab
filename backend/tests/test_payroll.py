@@ -20,15 +20,24 @@ def _ramesh() -> StaffMember:
 
 
 def test_worked_example_from_plan():
-    """Ramesh, Rs 24,000 in 30-day month: daily 800, half 400, 2 leaves -> 1600 cut, 1000 advance recovery -> 21400 net."""
+    """Ramesh, Rs 24,000 in 30d: daily 800, half 400, 2 leaves -> 1600 cut, 1000 adv -> 21400 net."""
     staff = _ramesh()
     assert leave_entry_deduction(24000, "full_leave", date(2026, 11, 27)) == 800
     assert leave_entry_deduction(24000, "half_leave", date(2026, 11, 27)) == 400
 
     entries = [
-        LedgerEntry(id="1", staff_id="ramesh", staff_name="Ramesh", entry_type="full_leave", entry_date="2026-11-10", amount=800),
-        LedgerEntry(id="2", staff_id="ramesh", staff_name="Ramesh", entry_type="full_leave", entry_date="2026-11-14", amount=800),
-        LedgerEntry(id="3", staff_id="ramesh", staff_name="Ramesh", entry_type="advance", entry_date="2026-11-15", amount=2500),
+        LedgerEntry(
+            id="1", staff_id="ramesh", staff_name="Ramesh",
+            entry_type="full_leave", entry_date="2026-11-10", amount=800,
+        ),
+        LedgerEntry(
+            id="2", staff_id="ramesh", staff_name="Ramesh",
+            entry_type="full_leave", entry_date="2026-11-14", amount=800,
+        ),
+        LedgerEntry(
+            id="3", staff_id="ramesh", staff_name="Ramesh",
+            entry_type="advance", entry_date="2026-11-15", amount=2500,
+        ),
     ]
     bd = compute_salary_breakdown(staff, entries, "2026-11")
     assert bd.days_in_month == 30
@@ -43,7 +52,10 @@ def test_worked_example_from_plan():
 def test_advance_carry_forward_across_months():
     staff = _ramesh()
     entries = [
-        LedgerEntry(id="1", staff_id="ramesh", staff_name="Ramesh", entry_type="advance", entry_date="2026-10-05", amount=2500),
+        LedgerEntry(
+            id="1", staff_id="ramesh", staff_name="Ramesh",
+            entry_type="advance", entry_date="2026-10-05", amount=2500,
+        ),
     ]
     oct_bd = compute_salary_breakdown(staff, entries, "2026-10")
     assert oct_bd.advance_recovery == 1000
@@ -64,7 +76,10 @@ def test_advance_carry_forward_across_months():
 def test_undone_entries_excluded():
     staff = _ramesh()
     entries = [
-        LedgerEntry(id="1", staff_id="ramesh", staff_name="Ramesh", entry_type="full_leave", entry_date="2026-11-27", amount=800, undone=True),
+        LedgerEntry(
+            id="1", staff_id="ramesh", staff_name="Ramesh",
+            entry_type="full_leave", entry_date="2026-11-27", amount=800, undone=True,
+        ),
     ]
     bd = compute_salary_breakdown(staff, entries, "2026-11")
     assert bd.total_leave_days == 0.0
