@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .dialog import process_turn
 from .llm import is_llm_configured
-from .models import LedgerSnapshot, StaffMember, TurnRequest, TurnResponse
+from .models import LedgerRequest, LedgerSnapshot, TurnRequest, TurnResponse
 from .payroll import compute_salary_breakdown
 from .speech_proxy import is_wispr_configured, transcribe_via_wispr
 from .store import ClientStore, SQLiteStore, Store
@@ -74,12 +74,12 @@ def get_ledger(month: Optional[str] = Query(default=None, description="YYYY-MM")
 
 
 @app.post("/api/ledger")
-def post_ledger(payload: dict) -> dict:
-    month = payload.get("month")
-    raw_ledger = payload.get("ledger")
-    snapshot = LedgerSnapshot.model_validate(raw_ledger) if raw_ledger else None
-    store, _ = _resolve_store(snapshot)
-    return _ledger_payload(store, month)
+def post_ledger(payload: LedgerRequest) -> dict:
+    store, is_client = _resolve_store(payload.ledger)
+    result = _ledger_payload(store, payload.month)
+    if is_client:
+        result["ledger"] = store.export_snapshot().model_dump()
+    return result
 
 
 def _ledger_payload(store: Store, month: Optional[str]) -> dict:

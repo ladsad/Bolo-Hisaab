@@ -87,6 +87,11 @@ class LedgerSnapshot(BaseModel):
     entries: list[LedgerEntry] = Field(default_factory=list)
 
 
+class LedgerRequest(BaseModel):
+    month: Optional[str] = None
+    ledger: Optional[LedgerSnapshot] = None
+
+
 class TurnRequest(BaseModel):
     utterance: str = ""
     source: Literal["voice", "typed", "chip"] = "voice"

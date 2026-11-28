@@ -193,7 +193,12 @@ async function handleUtterance(utterance, source = "voice") {
       els.workerPhoneContainer.classList.add("hidden");
     }
 
-    if (res.saved_entries?.length || res.card?.type === "undo_done" || res.card?.type === "staff_added") {
+    if (
+      res.saved_entries?.length ||
+      res.card?.type === "undo_done" ||
+      res.card?.type === "staff_added" ||
+      (res.ledger?.staff?.length && res.ledger.staff.length !== appState.staff.length)
+    ) {
       await refreshLedger();
     }
 

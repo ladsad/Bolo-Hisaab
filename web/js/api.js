@@ -42,13 +42,18 @@ export async function fetchHealth() {
 
 export async function fetchLedger(month, clientMode = false) {
   if (clientMode) {
+    const existing = loadClientLedger();
     const res = await fetch("/api/ledger", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ month, ledger: loadClientLedger() }),
+      body: JSON.stringify({ month, ledger: existing }),
     });
     if (!res.ok) throw new Error("Failed to load ledger");
-    return res.json();
+    const data = await res.json();
+    if (data.ledger && !existing) {
+      saveClientLedger(data.ledger);
+    }
+    return data;
   }
   const q = month ? `?month=${encodeURIComponent(month)}` : "";
   const res = await fetch(`/api/ledger${q}`);
