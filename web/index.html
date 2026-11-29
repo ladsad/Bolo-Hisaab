@@ -18,24 +18,17 @@
         <div class="brand-mark" aria-hidden="true">₹</div>
         <div>
           <h1>Bolo Hisaab</h1>
-          <p class="subtitle">बोलो हिसाब · Voice Salary Tracker</p>
+          <p class="subtitle">बोलो हिसाब · Voice Khata</p>
         </div>
       </div>
       <div class="topbar-actions">
-        <button id="btn-mute" class="icon-btn" title="Toggle voice output" aria-label="Toggle voice output" aria-pressed="false">🔊</button>
-        <button id="btn-reset" class="text-btn" title="Reset demo ledger">Reset</button>
+        <button id="btn-mute" class="audio-toggle-btn" type="button" title="Toggle voice output" aria-label="Toggle voice output" aria-pressed="false">🔊 Awaaz On</button>
       </div>
     </header>
 
-    <nav class="primary-nav" role="tablist" aria-label="Main views">
-      <button type="button" class="primary-tab-btn active" data-main-tab="speak" role="tab" aria-selected="true">Speak</button>
-      <button type="button" class="primary-tab-btn" data-main-tab="quick" role="tab" aria-selected="false">Quick Action</button>
-      <button type="button" class="primary-tab-btn" data-main-tab="ledger" role="tab" aria-selected="false">Ledger</button>
-    </nav>
-
     <main class="main-content">
-      <!-- Tab 1: Speak (Default Voice-First View) -->
-      <section class="main-tab-panel active" id="panel-speak" role="tabpanel" aria-label="Speak">
+      <!-- Tab 1: Bolo (Voice-First View) -->
+      <section class="main-tab-panel active" id="panel-speak" role="tabpanel" aria-label="Bolo">
         <section class="voice-stage" aria-label="Voice input">
           <div class="greeting-row">
             <p class="prompt-heading" id="prompt-heading">Boliye, kya likhna hai?</p>
@@ -56,53 +49,68 @@
                 </svg>
               </span>
             </button>
-            <p class="mic-hint hidden" id="mic-hint" aria-live="polite"></p>
+            <p class="mic-hint" id="mic-hint" aria-live="polite">Bolne ke liye ek baar dabayein · Tap once to speak</p>
           </div>
 
-          <div class="lang-toggle" role="group" aria-label="Speech recognition language">
+          <div class="lang-toggle" role="group" aria-label="Speaking language">
+            <span class="lang-label">Bolne ki bhasha:</span>
             <button type="button" class="lang-chip active" data-lang="hi-IN">हिन्दी</button>
             <button type="button" class="lang-chip" data-lang="en-IN">English</button>
           </div>
 
-          <!-- Sample spoken commands (collapsed by default, above unified input bar) -->
-          <details class="demo-chips-wrap">
-            <summary>Try sample commands</summary>
+          <!-- Upfront sample commands above the input group -->
+          <div class="examples-section">
+            <span class="examples-label">Aise bolein (tap to try):</span>
             <div class="chip-grid" id="sample-chips">
               <button type="button" class="sample-chip" data-text="Ramesh ne kal chhutti li">Ramesh ne kal chhutti li</button>
-              <button type="button" class="sample-chip" data-text="Sunita ko dhai hazaar advance diya">Sunita ko dhai hazaar advance</button>
-              <button type="button" class="sample-chip" data-text="Suni ne kal chhutti li">Suni ne kal chhutti</button>
+              <button type="button" class="sample-chip" data-text="Sunita ko dhai hazaar advance diya">Sunita ko dhai hazaar advance diya</button>
               <button type="button" class="sample-chip" data-text="Ramesh ka hisaab bata">Ramesh ka hisaab bata</button>
-              <button type="button" class="sample-chip" data-text="Last wala hata do">Last wala hata do</button>
             </div>
-          </details>
+            <details class="more-chips-wrap">
+              <summary>Aur examples</summary>
+              <div class="chip-grid">
+                <button type="button" class="sample-chip" data-text="Suni ne kal chhutti li">Suni ne kal chhutti li</button>
+                <button type="button" class="sample-chip" data-text="Last wala hata do">Last wala hata do</button>
+              </div>
+            </details>
+          </div>
 
-          <!-- Unified live transcript + typed input + repeat voice + single Send -->
-          <form id="typed-form" class="unified-input-bar">
-            <input
-              id="typed-input"
-              type="text"
-              autocomplete="off"
-              placeholder="Speak or type here…"
-              aria-label="Spoken or typed command"
-            />
-            <button
-              type="button"
-              id="btn-repeat-voice"
-              class="icon-btn small repeat-btn"
-              title="Repeat voice statement"
-              aria-label="Repeat voice statement"
-            >🔊</button>
-            <button type="submit" class="send-btn">Send</button>
+          <!-- Unified input bar + single Send + labeled Dobara Sunein button -->
+          <form id="typed-form" class="unified-input-group">
+            <div class="unified-input-row">
+              <input
+                id="typed-input"
+                type="text"
+                autocomplete="off"
+                placeholder="Bolein ya yahan likhein…"
+                aria-label="Spoken or typed command"
+              />
+              <button type="submit" class="send-btn">Send</button>
+            </div>
+            <div class="unified-input-actions">
+              <button
+                type="button"
+                id="btn-repeat-voice"
+                class="repeat-voice-btn"
+                aria-label="Dobara Sunein"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                <span>Dobara Sunein</span>
+              </button>
+            </div>
           </form>
         </section>
       </section>
 
-      <!-- Tab 2: Quick Action (Touch Controls) -->
-      <section class="main-tab-panel" id="panel-quick" role="tabpanel" aria-label="Quick Action">
+      <!-- Tab 2: Likho (Touch Controls — No Silent Defaults) -->
+      <section class="main-tab-panel" id="panel-quick" role="tabpanel" aria-label="Likho">
         <section class="fallback-panel" id="fallback-panel" aria-label="Quick Action Controls">
           <div class="fallback-header">
-            <strong>Quick Action</strong>
-            <span class="fb-subtitle">Tap staff, action &amp; amount</span>
+            <strong>Likho (Quick Entry)</strong>
+            <span class="fb-subtitle">Staff aur kaam chunein</span>
           </div>
           <div class="fb-group">
             <span class="fb-label">1. Staff</span>
@@ -111,8 +119,8 @@
           <div class="fb-group">
             <span class="fb-label">2. Action</span>
             <div class="fb-row">
-              <button type="button" class="fb-btn" data-action="full_leave">Full Leave</button>
-              <button type="button" class="fb-btn" data-action="half_leave">Half Leave</button>
+              <button type="button" class="fb-btn" data-action="full_leave">Puri Chhutti</button>
+              <button type="button" class="fb-btn" data-action="half_leave">Aadhi Chhutti</button>
               <button type="button" class="fb-btn" data-action="advance">Advance</button>
             </div>
           </div>
@@ -124,9 +132,10 @@
               <button type="button" class="fb-amt" data-amt="1500">₹1,500</button>
               <button type="button" class="fb-amt" data-amt="2000">₹2,000</button>
             </div>
-            <input type="number" id="fb-custom-amt" placeholder="Or enter amount (₹)" min="1" />
+            <input type="number" id="fb-custom-amt" placeholder="Ya rakam likhein (₹)" min="1" />
           </div>
-          <button type="button" id="fb-submit-btn" class="primary-btn full-width">Review Entry</button>
+          <p class="fb-validation-msg" id="fb-validation-msg">1. Pehle staff chunein</p>
+          <button type="button" id="fb-submit-btn" class="primary-btn full-width" disabled>Check Karein</button>
         </section>
       </section>
 
@@ -142,8 +151,8 @@
         <section id="worker-phone-container" class="worker-phone-container hidden"></section>
       </div>
 
-      <!-- Tab 3: Ledger (Staff + History + Voice Settings/Debug) -->
-      <section class="main-tab-panel" id="panel-ledger" role="tabpanel" aria-label="Ledger">
+      <!-- Tab 3: Hisaab (Staff + History + Tucked-Away Demo/Developer Info) -->
+      <section class="main-tab-panel" id="panel-ledger" role="tabpanel" aria-label="Hisaab">
         <section class="ledger-section">
           <div class="tabs" role="tablist">
             <button type="button" class="tab-btn active" data-tab="staff" role="tab">Staff</button>
@@ -153,20 +162,20 @@
           <div id="tab-entries" class="tab-pane"></div>
         </section>
 
-        <section class="ledger-settings" aria-label="Voice settings and diagnostics">
-          <label class="auto-listen-toggle ledger-setting-row">
-            <input type="checkbox" id="chk-auto-listen" checked />
-            <span>Auto-listen for follow-up replies</span>
-          </label>
+        <details class="dev-drawer" id="dev-info-drawer">
+          <summary>Demo / Developer Info</summary>
+          <div class="dev-drawer-body">
+            <label class="auto-listen-toggle ledger-setting-row">
+              <input type="checkbox" id="chk-auto-listen" checked />
+              <span>Auto-listen for follow-up replies</span>
+            </label>
 
-          <div class="status-pills-row">
-            <span class="status-pill-light" id="voice-engine-pill">Checking backend…</span>
-            <span class="status-pill-light" id="storage-pill">SQLite</span>
-          </div>
+            <div class="status-pills-row">
+              <span class="status-pill-light" id="voice-engine-pill">Checking backend…</span>
+              <span class="status-pill-light" id="storage-pill">SQLite</span>
+            </div>
 
-          <details class="debug-drawer" id="voice-debug-drawer">
-            <summary>Voice Debug</summary>
-            <div class="debug-grid">
+            <div class="debug-grid" id="voice-debug-drawer">
               <div class="debug-item">
                 <span class="debug-key">Raw ASR transcript</span>
                 <code class="debug-val" id="dbg-raw">—</code>
@@ -184,14 +193,51 @@
                 <code class="debug-val" id="dbg-source">rules</code>
               </div>
             </div>
-          </details>
-        </section>
+
+            <div class="reset-section">
+              <button type="button" id="btn-reset-trigger" class="secondary-btn full-width">Reset Demo Data</button>
+              <div class="reset-confirm-box hidden" id="reset-confirm-box">
+                <p class="reset-confirm-text">Pakka saara demo hisaab mita dein? Yeh wapas nahi aayega.</p>
+                <div class="action-row">
+                  <button type="button" id="btn-reset-confirm" class="danger-btn">Haan, Reset Karein</button>
+                  <button type="button" id="btn-reset-cancel" class="secondary-btn">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
       </section>
     </main>
 
     <footer class="app-footer">
       <p>Team Ek Awaaz · India Runs on Voice (Scaler × Wispr)</p>
     </footer>
+
+    <!-- Fixed One-Handed Bottom Navigation (Thumb Zone) -->
+    <nav class="bottom-nav" role="tablist" aria-label="Main navigation">
+      <button type="button" class="primary-tab-btn active" data-main-tab="speak" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+        </svg>
+        <span>Bolo</span>
+      </button>
+      <button type="button" class="primary-tab-btn" data-main-tab="quick" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        <span>Likho</span>
+      </button>
+      <button type="button" class="primary-tab-btn" data-main-tab="ledger" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          <line x1="8" y1="7" x2="16" y2="7"></line>
+          <line x1="8" y1="11" x2="16" y2="11"></line>
+        </svg>
+        <span>Hisaab</span>
+      </button>
+    </nav>
   </div>
 
   <script type="module" src="/static/js/app.js"></script>

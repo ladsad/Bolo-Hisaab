@@ -14,6 +14,8 @@ import {
   renderWorkerMessages,
 } from "./ui.js";
 
+const DEFAULT_MIC_HINT = "Bolne ke liye ek baar dabayein · Tap once to speak";
+
 const FOLLOWUP_STATES = new Set([
   "confirm",
   "confirm_large_advance",
@@ -55,12 +57,17 @@ const els = {
   voiceEnginePill: document.getElementById("voice-engine-pill"),
   storagePill: document.getElementById("storage-pill"),
   btnMute: document.getElementById("btn-mute"),
-  btnReset: document.getElementById("btn-reset"),
+  btnResetTrigger: document.getElementById("btn-reset-trigger"),
+  resetConfirmBox: document.getElementById("reset-confirm-box"),
+  btnResetConfirm: document.getElementById("btn-reset-confirm"),
+  btnResetCancel: document.getElementById("btn-reset-cancel"),
+  devInfoDrawer: document.getElementById("dev-info-drawer"),
   chkAutoListen: document.getElementById("chk-auto-listen"),
   fallbackPanel: document.getElementById("fallback-panel"),
   fbStaffRow: document.getElementById("fb-staff-row"),
   fbAmountGroup: document.getElementById("fb-amount-group"),
   fbCustomAmt: document.getElementById("fb-custom-amt"),
+  fbValidationMsg: document.getElementById("fb-validation-msg"),
   fbSubmitBtn: document.getElementById("fb-submit-btn"),
   dbgRaw: document.getElementById("dbg-raw"),
   dbgNorm: document.getElementById("dbg-norm"),
@@ -68,11 +75,46 @@ const els = {
   dbgSource: document.getElementById("dbg-source"),
 };
 
-function setMicHint(text = "") {
+function setMicHint(text = DEFAULT_MIC_HINT) {
   if (!els.micHint) return;
   const trimmed = String(text || "").trim();
-  els.micHint.textContent = trimmed;
-  els.micHint.classList.toggle("hidden", !trimmed);
+  els.micHint.textContent = trimmed || DEFAULT_MIC_HINT;
+  els.micHint.classList.remove("hidden");
+}
+
+function updateQuickActionState() {
+  if (!els.fbSubmitBtn || !els.fbValidationMsg) return;
+  const staffOk = Boolean(appState.fbStaff);
+  const actionOk = Boolean(appState.fbAction);
+  const amtVal = Number(els.fbCustomAmt?.value?.trim() || appState.fbAmount || 0);
+  const needsAmount = appState.fbAction === "advance";
+  const amountOk = !needsAmount || (Number.isFinite(amtVal) && amtVal > 0);
+
+  let prompt = "";
+  if (!staffOk) {
+    prompt = "1. Pehle staff chunein";
+  } else if (!actionOk) {
+    prompt = `2. ${appState.fbStaff} ke liye kaam chunein`;
+  } else if (!amountOk) {
+    prompt = "3. Advance rakam chunein ya likhein (₹)";
+  }
+
+  const ready = staffOk && actionOk && amountOk;
+  els.fbSubmitBtn.disabled = !ready;
+  els.fbValidationMsg.textContent = prompt;
+  els.fbValidationMsg.classList.toggle("hidden", ready);
+}
+
+function resetQuickActionSelections() {
+  appState.fbStaff = null;
+  appState.fbAction = null;
+  appState.fbAmount = null;
+  if (els.fbCustomAmt) els.fbCustomAmt.value = "";
+  els.fallbackPanel?.querySelectorAll("[data-action]").forEach((b) => b.classList.remove("selected"));
+  els.fallbackPanel?.querySelectorAll("[data-amt]").forEach((b) => b.classList.remove("selected"));
+  els.fbAmountGroup?.classList.add("hidden");
+  renderFallbackStaffButtons();
+  updateQuickActionState();
 }
 
 function switchMainTab(tabName) {
@@ -151,7 +193,7 @@ const recognizer = new VoiceRecognizer({
     els.micBtn.setAttribute("aria-pressed", "true");
     els.typedForm.classList.add("listening");
     els.typedInput.value = "";
-    setMicHint("Listening… tap stop when done");
+    setMicHint("Sun raha hoon… rokne ke liye dobara dabayein");
     setStateBadge(appState.pending?.state || "idle", true);
   },
   onInterim: (text) => {
@@ -162,7 +204,7 @@ const recognizer = new VoiceRecognizer({
     els.micBtn.setAttribute("aria-label", "Tap to speak");
     els.micBtn.setAttribute("aria-pressed", "false");
     els.typedForm.classList.remove("listening");
-    setMicHint("");
+    setMicHint(DEFAULT_MIC_HINT);
     setStateBadge(appState.pending?.state || "idle", false);
   },
   onFinal: (transcript) => {
@@ -180,18 +222,18 @@ const recognizer = new VoiceRecognizer({
     els.typedForm.classList.remove("listening");
     setStateBadge(appState.pending?.state || "idle", false);
     if (err === "unsupported") {
-      setMicHint("Speech unavailable here — use Quick Action or type.");
+      setMicHint("Speech unavailable here — use Likho or type.");
       switchMainTab("quick");
     } else if (err === "not-allowed" || err === "service-not-allowed" || err === "NotAllowedError") {
       setMicHint(
         isAuto
-          ? "Tap mic to reply (auto-listen blocked by browser)"
+          ? "Jawab dene ke liye mic dabayein"
           : "Microphone blocked. Allow mic permission or type below."
       );
     } else if (err === "no-speech") {
       handleUtterance("", "voice");
     } else {
-      setMicHint(`Mic error (${err}). Tap to retry or type below.`);
+      setMicHint(`Mic error (${err}). Dobara dabayein ya neeche likhein.`);
     }
   },
 });
@@ -223,6 +265,7 @@ function renderFallbackStaffButtons() {
     b.addEventListener("click", () => {
       appState.fbStaff = b.dataset.staff;
       renderFallbackStaffButtons();
+      updateQuickActionState();
     });
   });
 }
@@ -233,7 +276,7 @@ async function handleUtterance(utterance, source = "voice") {
     els.typedInput.value = utterance;
   }
 
-  setMicHint("Processing…");
+  setMicHint("Samajh raha hoon…");
   try {
     const res = await sendTurn({
       utterance,
@@ -246,7 +289,7 @@ async function handleUtterance(utterance, source = "voice") {
     appState.lastReplyText = res.reply_text;
     appState.lastReplyLang = res.reply_lang || "hi-IN";
 
-    setMicHint("");
+    setMicHint(DEFAULT_MIC_HINT);
     els.replyBanner.classList.remove("hidden");
     els.replyText.textContent = res.reply_text;
     setStateBadge(res.state, false);
@@ -308,6 +351,26 @@ async function handleUtterance(utterance, source = "voice") {
   }
 }
 
+async function performConfirmedReset() {
+  stopSpeaking();
+  if (recognizer.listening) recognizer.stop();
+  await resetDemo(appState.clientMode);
+  appState.pending = null;
+  appState.lastReplyText = "";
+  els.typedInput.value = "";
+  els.cardContainer.innerHTML = "";
+  els.workerPhoneContainer.classList.add("hidden");
+  els.replyBanner.classList.add("hidden");
+  setMicHint(DEFAULT_MIC_HINT);
+  setStateBadge("idle", false);
+  updateDebugDrawer({ raw: "—", normalized: "—", state: "idle", parseSource: "rules" });
+  resetQuickActionSelections();
+  els.resetConfirmBox?.classList.add("hidden");
+  if (els.devInfoDrawer) els.devInfoDrawer.open = false;
+  switchMainTab("speak");
+  await refreshLedger();
+}
+
 function wireEvents() {
   document.querySelectorAll(".primary-tab-btn[data-main-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -331,7 +394,7 @@ function wireEvents() {
     els.btnRepeatVoice.addEventListener("click", () => {
       if (recognizer.listening) recognizer.stop();
       if (isMuted()) {
-        setMicHint("Voice output is muted — tap 🔊 in the top bar to unmute.");
+        setMicHint("Awaaz band hai — upar 'Awaaz Off' button se chalu karein.");
         return;
       }
       const text = appState.lastReplyText || "Boliye, kya likhna hai?";
@@ -356,28 +419,20 @@ function wireEvents() {
 
   els.btnMute.addEventListener("click", () => {
     const nowMuted = toggleMute();
-    els.btnMute.textContent = nowMuted ? "🔇" : "🔊";
+    els.btnMute.textContent = nowMuted ? "🔇 Awaaz Off" : "🔊 Awaaz On";
     els.btnMute.setAttribute("aria-pressed", String(nowMuted));
   });
 
-  els.btnReset.addEventListener("click", async () => {
-    stopSpeaking();
-    if (recognizer.listening) recognizer.stop();
-    await resetDemo(appState.clientMode);
-    appState.pending = null;
-    appState.lastReplyText = "";
-    els.typedInput.value = "";
-    els.cardContainer.innerHTML = "";
-    els.workerPhoneContainer.classList.add("hidden");
-    els.replyBanner.classList.add("hidden");
-    setMicHint("");
-    setStateBadge("idle", false);
-    updateDebugDrawer({ raw: "—", normalized: "—", state: "idle", parseSource: "rules" });
-    switchMainTab("speak");
-    await refreshLedger();
+  // Safe 2-step confirmed reset in Demo / Developer Info
+  els.btnResetTrigger?.addEventListener("click", () => {
+    els.resetConfirmBox?.classList.remove("hidden");
   });
+  els.btnResetCancel?.addEventListener("click", () => {
+    els.resetConfirmBox?.classList.add("hidden");
+  });
+  els.btnResetConfirm?.addEventListener("click", performConfirmedReset);
 
-  // Ledger sub-tabs (Staff | History)
+  // Hisaab sub-tabs (Staff | History)
   document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => b.classList.remove("active"));
@@ -387,13 +442,14 @@ function wireEvents() {
     });
   });
 
-  // Quick Action buttons
+  // Likho (Quick Action) buttons — require explicit selection
   els.fallbackPanel.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       els.fallbackPanel.querySelectorAll("[data-action]").forEach((b) => b.classList.remove("selected"));
       btn.classList.add("selected");
       appState.fbAction = btn.dataset.action;
       els.fbAmountGroup.classList.toggle("hidden", appState.fbAction !== "advance");
+      updateQuickActionState();
     });
   });
 
@@ -403,25 +459,37 @@ function wireEvents() {
       btn.classList.add("selected");
       appState.fbAmount = btn.dataset.amt;
       els.fbCustomAmt.value = btn.dataset.amt;
+      updateQuickActionState();
     });
   });
 
+  els.fbCustomAmt?.addEventListener("input", () => {
+    appState.fbAmount = els.fbCustomAmt.value.trim() || null;
+    els.fallbackPanel.querySelectorAll("[data-amt]").forEach((b) => b.classList.remove("selected"));
+    updateQuickActionState();
+  });
+
   els.fbSubmitBtn.addEventListener("click", () => {
-    const staff = appState.fbStaff || "Ramesh";
-    const action = appState.fbAction || "full_leave";
+    if (els.fbSubmitBtn.disabled) return;
+    const staff = appState.fbStaff;
+    const action = appState.fbAction;
+    if (!staff || !action) return;
     let phrase = "";
     if (action === "full_leave") phrase = `${staff} ne aaj chhutti li`;
     else if (action === "half_leave") phrase = `${staff} aadhe din ki chhutti aaj`;
     else {
-      const amt = els.fbCustomAmt.value.trim() || appState.fbAmount || "1000";
+      const amt = els.fbCustomAmt.value.trim() || appState.fbAmount;
+      if (!amt || Number(amt) <= 0) return;
       phrase = `${staff} ko ${amt} advance diya aaj`;
     }
+    resetQuickActionSelections();
     handleUtterance(phrase, "typed");
   });
 }
 
 async function init() {
   wireEvents();
+  updateQuickActionState();
   try {
     const health = await fetchHealth();
     appState.clientMode = health.storage === "client";
@@ -434,7 +502,7 @@ async function init() {
   }
   await refreshLedger();
   if (!recognizer.supported) {
-    setMicHint("Browser speech unavailable — use Quick Action or type below.");
+    setMicHint("Is browser mein mic support nahi — Likho tab ya neeche likhein.");
   }
 }
 

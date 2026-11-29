@@ -5,8 +5,8 @@ function fmtInr(num) {
 }
 
 function entryTypeLabel(type) {
-  if (type === "full_leave") return "Full-day leave";
-  if (type === "half_leave") return "Half-day leave";
+  if (type === "full_leave") return "Puri Chhutti";
+  if (type === "half_leave") return "Aadhi Chhutti";
   return "Advance";
 }
 
@@ -19,14 +19,17 @@ function escapeHtml(str) {
 }
 
 function breakdownMarkup(bd) {
+  const leaveClass = bd.leave_deduction > 0 ? "amt-deduct" : "";
+  const advCutClass = bd.advance_recovery > 0 ? "amt-deduct" : "";
+  const carryClass = bd.advance_carry_forward > 0 ? "amt-deduct" : "";
   return `
     <div class="card">
       <h3 class="card-title">${escapeHtml(bd.staff_name)} (${escapeHtml(bd.role)}) · ${escapeHtml(bd.month)}</h3>
-      <div class="kv-row"><span>Monthly salary (${bd.days_in_month} days)</span><strong>${fmtInr(bd.monthly_salary)}</strong></div>
-      <div class="kv-row"><span>Leaves (${bd.total_leave_days} day${bd.total_leave_days === 1 ? "" : "s"})</span><strong>-${fmtInr(bd.leave_deduction)}</strong></div>
-      <div class="kv-row"><span>Advance recovery (this month)</span><strong>-${fmtInr(bd.advance_recovery)}</strong></div>
-      <div class="kv-row"><span>Advance carry-forward</span><strong>${fmtInr(bd.advance_carry_forward)}</strong></div>
-      <div class="kv-row total"><span>Net Payable</span><span>${fmtInr(bd.net_payable)}</span></div>
+      <div class="kv-row"><span>Mahine ki Pagar (${bd.days_in_month} din)</span><strong>${fmtInr(bd.monthly_salary)}</strong></div>
+      <div class="kv-row"><span>Chhutti Katauti (${bd.total_leave_days} din)</span><strong class="${leaveClass}">${bd.leave_deduction > 0 ? `-${fmtInr(bd.leave_deduction)}` : fmtInr(0)}</strong></div>
+      <div class="kv-row"><span>Advance Katauti</span><strong class="${advCutClass}">${bd.advance_recovery > 0 ? `-${fmtInr(bd.advance_recovery)}` : fmtInr(0)}</strong></div>
+      <div class="kv-row"><span>Pichla Baaki</span><strong class="${carryClass}">${fmtInr(bd.advance_carry_forward)}</strong></div>
+      <div class="kv-row total"><span>Dena Baaki</span><span class="amt-payable">${fmtInr(bd.net_payable)}</span></div>
     </div>
   `;
 }
@@ -45,7 +48,7 @@ export function renderCard(container, card, onQuickCommand) {
         <div class="kv-row"><span>Staff</span><strong>${escapeHtml(it.staff_name)}</strong></div>
         <div class="kv-row"><span>Entry</span><strong>${escapeHtml(entryTypeLabel(it.entry_type))}</strong></div>
         <div class="kv-row"><span>Date</span><strong>${escapeHtml(it.date_label)}${it.date_inferred_today ? ' <span class="badge-tag">assumed today</span>' : ""}</strong></div>
-        <div class="kv-row"><span>${it.entry_type === "advance" ? "Advance amount" : "Estimated deduction"}</span><strong>${fmtInr(it.amount)}</strong></div>
+        <div class="kv-row"><span>${it.entry_type === "advance" ? "Advance rakam" : "Katauti"}</span><strong class="amt-deduct">${fmtInr(it.amount)}</strong></div>
       </div>
     `
       )
@@ -185,9 +188,8 @@ export function renderWorkerMessages(container, bundles, { onBeforeSpeak } = {})
         <div class="wa-header">
           <div>
             <div class="wa-title">Worker’s Phone · ${escapeHtml(bundle.staff_name)}</div>
-            <div class="wa-sub">WhatsApp Voice Note Preview</div>
+            <div class="wa-sub">WhatsApp Voice Note</div>
           </div>
-          <span style="font-size:0.75rem;opacity:0.9">● Simulated</span>
         </div>
         <div class="wa-lang-tabs">${langTabs}</div>
         <div class="wa-body">
@@ -198,8 +200,7 @@ export function renderWorkerMessages(container, bundles, { onBeforeSpeak } = {})
             </div>
             <p class="wa-transcript">${escapeHtml(variant.text)}</p>
             <div class="wa-send-row">
-              <span style="font-size:0.75rem;color:#4a6054">${escapeHtml(variant.tts_lang)} audio</span>
-              <button type="button" class="wa-send-btn">Send Voice Note</button>
+              <button type="button" class="wa-send-btn full-width">Send Voice Note</button>
             </div>
           </div>
         </div>
@@ -262,11 +263,11 @@ export function renderStaffTab(container, breakdowns) {
     <div class="staff-row">
       <div>
         <div class="staff-name">${escapeHtml(b.staff_name)} <span class="badge-tag">${escapeHtml(b.role)}</span></div>
-        <div class="staff-meta">Salary ${fmtInr(b.monthly_salary)} · ${b.total_leave_days}d leave${b.advance_carry_forward > 0 ? ` · Carry-fwd ${fmtInr(b.advance_carry_forward)}` : ""}</div>
+        <div class="staff-meta">Pagar ${fmtInr(b.monthly_salary)} · ${b.total_leave_days} din chhutti${b.advance_carry_forward > 0 ? ` · <span class="amt-deduct">Baaki ${fmtInr(b.advance_carry_forward)}</span>` : ""}</div>
       </div>
       <div class="staff-pay">
-        <div class="staff-net">${fmtInr(b.net_payable)}</div>
-        <div class="staff-meta">net payable</div>
+        <div class="staff-net amt-payable">${fmtInr(b.net_payable)}</div>
+        <div class="staff-meta">Dena Baaki</div>
       </div>
     </div>
   `
@@ -276,7 +277,7 @@ export function renderStaffTab(container, breakdowns) {
 
 export function renderEntriesTab(container, entries) {
   if (!entries || !entries.length) {
-    container.innerHTML = `<p style="color:#666;padding:8px">No entries saved yet. Use Speak or Quick Action to add an entry.</p>`;
+    container.innerHTML = `<p style="color:#666;padding:8px">Abhi koi entry nahi hai. Bolo ya Likho tab se shuru karein.</p>`;
     return;
   }
   container.innerHTML = entries
@@ -285,7 +286,7 @@ export function renderEntriesTab(container, entries) {
     <div class="entry-row ${e.undone ? "undone" : ""}">
       <div class="entry-head">
         <span>${escapeHtml(e.staff_name)} · ${escapeHtml(entryTypeLabel(e.entry_type))}</span>
-        <span>${fmtInr(e.amount)}</span>
+        <span class="amt-deduct">-${fmtInr(e.amount)}</span>
       </div>
       <div class="staff-meta">${escapeHtml(e.entry_date)}${e.undone ? " · UNDONE" : ""}</div>
       <p class="entry-raw">“${escapeHtml(e.raw_transcript)}”</p>
