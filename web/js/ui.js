@@ -264,7 +264,7 @@ export function renderStaffTab(container, breakdowns) {
 
 export function renderEntriesTab(container, entries) {
   if (!entries || !entries.length) {
-    container.innerHTML = `<p style="color:#666;padding:8px">No entries saved yet. Speak or tap a sample command above.</p>`;
+    container.innerHTML = `<p style="color:#666;padding:8px">No entries saved yet. Use Speak or Quick Action to add an entry.</p>`;
     return;
   }
   container.innerHTML = entries

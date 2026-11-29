@@ -25,6 +25,7 @@ const FOLLOWUP_STATES = new Set([
 ]);
 
 const appState = {
+  activeTab: "speak",
   clientMode: false,
   pending: null,
   staff: [],
@@ -41,15 +42,14 @@ const els = {
   micHint: document.getElementById("mic-hint"),
   promptHeading: document.getElementById("prompt-heading"),
   stateBadge: document.getElementById("state-badge"),
-  transcriptText: document.getElementById("transcript-text"),
   typedForm: document.getElementById("typed-form"),
   typedInput: document.getElementById("typed-input"),
+  btnRepeatVoice: document.getElementById("btn-repeat-voice"),
   replyBanner: document.getElementById("reply-banner"),
   replyText: document.getElementById("reply-text"),
-  btnReplayReply: document.getElementById("btn-replay-reply"),
-  btnReplayGreeting: document.getElementById("btn-replay-greeting"),
   cardContainer: document.getElementById("card-container"),
   workerPhoneContainer: document.getElementById("worker-phone-container"),
+  responseZone: document.getElementById("response-zone"),
   tabStaff: document.getElementById("tab-staff"),
   tabEntries: document.getElementById("tab-entries"),
   voiceEnginePill: document.getElementById("voice-engine-pill"),
@@ -62,13 +62,36 @@ const els = {
   fbAmountGroup: document.getElementById("fb-amount-group"),
   fbCustomAmt: document.getElementById("fb-custom-amt"),
   fbSubmitBtn: document.getElementById("fb-submit-btn"),
-  btnCloseFallback: document.getElementById("btn-close-fallback"),
-  btnOpenFallback: document.getElementById("btn-open-fallback"),
   dbgRaw: document.getElementById("dbg-raw"),
   dbgNorm: document.getElementById("dbg-norm"),
   dbgState: document.getElementById("dbg-state"),
   dbgSource: document.getElementById("dbg-source"),
 };
+
+function setMicHint(text = "") {
+  if (!els.micHint) return;
+  const trimmed = String(text || "").trim();
+  els.micHint.textContent = trimmed;
+  els.micHint.classList.toggle("hidden", !trimmed);
+}
+
+function switchMainTab(tabName) {
+  appState.activeTab = tabName;
+  if (tabName !== "speak" && recognizer.listening) {
+    recognizer.stop();
+  }
+  document.querySelectorAll(".primary-tab-btn[data-main-tab]").forEach((btn) => {
+    const active = btn.dataset.mainTab === tabName;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll(".main-tab-panel").forEach((panel) => {
+    panel.classList.toggle("active", panel.id === `panel-${tabName}`);
+  });
+  if (els.responseZone) {
+    els.responseZone.classList.toggle("hidden", tabName === "ledger");
+  }
+}
 
 function updateDebugDrawer({ raw, normalized, state, parseSource }) {
   if (els.dbgRaw) els.dbgRaw.textContent = raw || "—";
@@ -96,13 +119,12 @@ function startMicSafely({ isAuto = false } = {}) {
 
 function setStateBadge(state, listening = false) {
   els.stateBadge.className = "state-badge";
-  if (listening) {
-    els.stateBadge.textContent = "Listening";
-    els.stateBadge.classList.add("listening");
+  if (listening || !state || state === "idle") {
+    els.stateBadge.textContent = "";
+    els.stateBadge.classList.add("hidden");
     return;
   }
   const labels = {
-    idle: "Ready",
     confirm: "Confirm",
     confirm_large_advance: "2nd Confirm",
     disambiguate_name: "Clarify Name",
@@ -111,28 +133,41 @@ function setStateBadge(state, listening = false) {
     confirm_undo: "Confirm Undo",
     confirm_add_staff: "New Staff",
   };
-  els.stateBadge.textContent = labels[state] || "Ready";
-  if (state !== "idle") els.stateBadge.classList.add("confirming");
+  const label = labels[state];
+  if (!label) {
+    els.stateBadge.textContent = "";
+    els.stateBadge.classList.add("hidden");
+    return;
+  }
+  els.stateBadge.textContent = label;
+  els.stateBadge.classList.add("confirming");
 }
 
 const recognizer = new VoiceRecognizer({
   onStart: () => {
     stopSpeaking();
     els.micBtn.classList.add("listening");
-    els.micHint.textContent = "Listening… tap again or pause 2s to finish";
+    els.micBtn.setAttribute("aria-label", "Tap to stop listening");
+    els.micBtn.setAttribute("aria-pressed", "true");
+    els.typedForm.classList.add("listening");
+    els.typedInput.value = "";
+    setMicHint("Listening… tap stop when done");
     setStateBadge(appState.pending?.state || "idle", true);
   },
   onInterim: (text) => {
-    if (text) els.transcriptText.textContent = text;
+    if (text) els.typedInput.value = text;
   },
   onEnd: () => {
     els.micBtn.classList.remove("listening");
-    els.micHint.textContent = "Tap mic & speak in Hindi, Hinglish, or English";
+    els.micBtn.setAttribute("aria-label", "Tap to speak");
+    els.micBtn.setAttribute("aria-pressed", "false");
+    els.typedForm.classList.remove("listening");
+    setMicHint("");
     setStateBadge(appState.pending?.state || "idle", false);
   },
   onFinal: (transcript) => {
     if (transcript) {
-      els.transcriptText.textContent = transcript;
+      els.typedInput.value = transcript;
       handleUtterance(transcript, "voice");
     } else {
       handleUtterance("", "voice");
@@ -140,18 +175,23 @@ const recognizer = new VoiceRecognizer({
   },
   onError: (err, { isAuto = false } = {}) => {
     els.micBtn.classList.remove("listening");
+    els.micBtn.setAttribute("aria-label", "Tap to speak");
+    els.micBtn.setAttribute("aria-pressed", "false");
+    els.typedForm.classList.remove("listening");
     setStateBadge(appState.pending?.state || "idle", false);
     if (err === "unsupported") {
-      els.micHint.textContent = "Browser speech unavailable here — use Chrome/Safari or type below.";
-      els.fallbackPanel.classList.remove("hidden");
+      setMicHint("Speech unavailable here — use Quick Action or type.");
+      switchMainTab("quick");
     } else if (err === "not-allowed" || err === "service-not-allowed" || err === "NotAllowedError") {
-      els.micHint.textContent = isAuto
-        ? "Tap mic to reply (auto-listen blocked by browser)"
-        : "Microphone blocked. Allow mic permission or use typed backup.";
+      setMicHint(
+        isAuto
+          ? "Tap mic to reply (auto-listen blocked by browser)"
+          : "Microphone blocked. Allow mic permission or type below."
+      );
     } else if (err === "no-speech") {
       handleUtterance("", "voice");
     } else {
-      els.micHint.textContent = `Mic error (${err}). Tap to retry or type below.`;
+      setMicHint(`Mic error (${err}). Tap to retry or type below.`);
     }
   },
 });
@@ -190,12 +230,10 @@ function renderFallbackStaffButtons() {
 async function handleUtterance(utterance, source = "voice") {
   appState.lastSource = source;
   if (utterance) {
-    els.transcriptText.textContent = utterance;
-  } else {
-    els.transcriptText.textContent = "(silence / unclear audio)";
+    els.typedInput.value = utterance;
   }
 
-  els.micHint.textContent = "Processing…";
+  setMicHint("Processing…");
   try {
     const res = await sendTurn({
       utterance,
@@ -208,6 +246,7 @@ async function handleUtterance(utterance, source = "voice") {
     appState.lastReplyText = res.reply_text;
     appState.lastReplyLang = res.reply_lang || "hi-IN";
 
+    setMicHint("");
     els.replyBanner.classList.remove("hidden");
     els.replyText.textContent = res.reply_text;
     setStateBadge(res.state, false);
@@ -219,7 +258,7 @@ async function handleUtterance(utterance, source = "voice") {
     });
 
     if (res.show_fallback_controls) {
-      els.fallbackPanel.classList.remove("hidden");
+      switchMainTab("quick");
     }
 
     renderCard(els.cardContainer, res.card, (cmd) => handleUtterance(cmd, "chip"));
@@ -243,15 +282,15 @@ async function handleUtterance(utterance, source = "voice") {
       await refreshLedger();
     }
 
-    els.micHint.textContent =
-      FOLLOWUP_STATES.has(res.state)
-        ? "Speak your reply (e.g., Haan / Nahi) or tap a button below"
-        : "Tap mic & speak in Hindi, Hinglish, or English";
+    if (appState.activeTab === "quick" && res.card?.type) {
+      els.replyBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
 
     speakText(res.reply_text, res.reply_lang || "hi-IN", {
       onEnd: () => {
         if (
           source === "voice" &&
+          appState.activeTab === "speak" &&
           els.chkAutoListen.checked &&
           recognizer.supported &&
           !isSpeaking() &&
@@ -265,25 +304,20 @@ async function handleUtterance(utterance, source = "voice") {
   } catch (err) {
     els.replyBanner.classList.remove("hidden");
     els.replyText.textContent = "Server se connection nahi hua. Kripya dobara try karein.";
-    els.micHint.textContent = String(err.message || err);
+    setMicHint(String(err.message || err));
   }
 }
 
 function wireEvents() {
+  document.querySelectorAll(".primary-tab-btn[data-main-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      switchMainTab(btn.dataset.mainTab);
+    });
+  });
+
   els.micBtn.addEventListener("click", () => {
     startMicSafely({ isAuto: false });
   });
-
-  if (els.btnReplayGreeting) {
-    els.btnReplayGreeting.addEventListener("click", () => {
-      if (recognizer.listening) recognizer.stop();
-      if (isMuted()) {
-        els.micHint.textContent = "Voice output is muted — tap 🔊 in the top bar to unmute.";
-        return;
-      }
-      speakText("Boliye, kya likhna hai?", "hi-IN");
-    });
-  }
 
   els.typedForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -292,6 +326,19 @@ function wireEvents() {
     els.typedInput.value = "";
     handleUtterance(val, "typed");
   });
+
+  if (els.btnRepeatVoice) {
+    els.btnRepeatVoice.addEventListener("click", () => {
+      if (recognizer.listening) recognizer.stop();
+      if (isMuted()) {
+        setMicHint("Voice output is muted — tap 🔊 in the top bar to unmute.");
+        return;
+      }
+      const text = appState.lastReplyText || "Boliye, kya likhna hai?";
+      const lang = appState.lastReplyText ? appState.lastReplyLang : "hi-IN";
+      speakText(text, lang);
+    });
+  }
 
   document.querySelectorAll(".lang-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -307,17 +354,6 @@ function wireEvents() {
     });
   });
 
-  els.btnReplayReply.addEventListener("click", () => {
-    if (appState.lastReplyText) {
-      if (recognizer.listening) recognizer.stop();
-      if (isMuted()) {
-        els.micHint.textContent = "Voice output is muted — tap 🔊 in the top bar to unmute.";
-        return;
-      }
-      speakText(appState.lastReplyText, appState.lastReplyLang);
-    }
-  });
-
   els.btnMute.addEventListener("click", () => {
     const nowMuted = toggleMute();
     els.btnMute.textContent = nowMuted ? "🔇" : "🔊";
@@ -326,18 +362,22 @@ function wireEvents() {
 
   els.btnReset.addEventListener("click", async () => {
     stopSpeaking();
+    if (recognizer.listening) recognizer.stop();
     await resetDemo(appState.clientMode);
     appState.pending = null;
+    appState.lastReplyText = "";
+    els.typedInput.value = "";
     els.cardContainer.innerHTML = "";
     els.workerPhoneContainer.classList.add("hidden");
     els.replyBanner.classList.add("hidden");
-    els.transcriptText.textContent = "Demo reset! Tap mic and say: “Ramesh ne kal chhutti li”";
+    setMicHint("");
     setStateBadge("idle", false);
     updateDebugDrawer({ raw: "—", normalized: "—", state: "idle", parseSource: "rules" });
+    switchMainTab("speak");
     await refreshLedger();
   });
 
-  // Tabs
+  // Ledger sub-tabs (Staff | History)
   document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => b.classList.remove("active"));
@@ -347,14 +387,7 @@ function wireEvents() {
     });
   });
 
-  // Fallback keypad
-  els.btnOpenFallback.addEventListener("click", () => {
-    els.fallbackPanel.classList.toggle("hidden");
-  });
-  els.btnCloseFallback.addEventListener("click", () => {
-    els.fallbackPanel.classList.add("hidden");
-  });
-
+  // Quick Action buttons
   els.fallbackPanel.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       els.fallbackPanel.querySelectorAll("[data-action]").forEach((b) => b.classList.remove("selected"));
@@ -383,7 +416,6 @@ function wireEvents() {
       const amt = els.fbCustomAmt.value.trim() || appState.fbAmount || "1000";
       phrase = `${staff} ko ${amt} advance diya aaj`;
     }
-    els.fallbackPanel.classList.add("hidden");
     handleUtterance(phrase, "typed");
   });
 }
@@ -402,7 +434,7 @@ async function init() {
   }
   await refreshLedger();
   if (!recognizer.supported) {
-    els.micHint.textContent = "Browser speech not supported here — type or tap a sample command.";
+    setMicHint("Browser speech unavailable — use Quick Action or type below.");
   }
 }
 

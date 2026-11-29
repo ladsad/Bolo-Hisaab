@@ -1,4 +1,4 @@
-const SILENCE_MS = 2000;
+const SILENCE_MS = 2800;
 
 export class VoiceRecognizer {
   constructor({ onInterim, onFinal, onStart, onEnd, onError }) {
