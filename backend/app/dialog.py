@@ -167,6 +167,12 @@ def _advance_draft_pipeline(
                 parse_source=parse_source,
             )
 
+    # Prevent duplicate leaves for the same worker on the same date
+    dup = _find_duplicate_leave(pending.entries, store, today)
+    if dup:
+        dup_draft, existing_type = dup
+        return _duplicate_leave_response(dup_draft, existing_type, today, parse_source)
+
     # All drafts complete -> move to read-back confirmation
     pending.state = "confirm"
     pending.missing_field = None
@@ -190,12 +196,67 @@ def _advance_draft_pipeline(
     )
 
 
+def _find_duplicate_leave(
+    drafts: list[PendingEntryDraft],
+    store: Store,
+    today: date,
+) -> Optional[tuple[PendingEntryDraft, str]]:
+    """Return (draft, existing_type) if any leave draft duplicates an active leave on the same date."""
+    seen_leaves: dict[tuple[str, str], str] = {
+        (e.staff_id, e.entry_date): e.entry_type
+        for e in store.list_entries(include_undone=False)
+        if e.entry_type in ("full_leave", "half_leave")
+    }
+    for dr in drafts:
+        if dr.entry_type in ("full_leave", "half_leave") and dr.staff_id:
+            d_str = dr.entry_date or today.isoformat()
+            key = (dr.staff_id, d_str)
+            if key in seen_leaves:
+                return dr, seen_leaves[key]
+            seen_leaves[key] = dr.entry_type
+    return None
+
+
+def _duplicate_leave_response(
+    draft: PendingEntryDraft,
+    existing_type: str,
+    today: date,
+    parse_source: str = "rules",
+) -> TurnResponse:
+    d_str = draft.entry_date or today.isoformat()
+    d = date.fromisoformat(d_str)
+    date_lbl = format_date_hi(d, today)
+    existing_lbl = "poore din ki chhutti" if existing_type == "full_leave" else "aadhe din ki chhutti"
+    name = draft.staff_name or "Staff"
+    return TurnResponse(
+        reply_text=(
+            f"{name} ki {date_lbl} ki {existing_lbl} pehle se darj hai. "
+            "Badalne ke liye 'Last wala hata do' bolein."
+        ),
+        state="idle",
+        pending=PendingContext(state="idle"),
+        card={
+            "type": "duplicate_leave",
+            "staff_name": name,
+            "entry_date": d_str,
+            "date_label": date_lbl,
+            "existing_type": existing_type,
+        },
+        parse_source=parse_source,
+    )
+
+
 def _commit_entries(
     drafts: list[PendingEntryDraft],
     store: Store,
     today: date,
     parse_source: str = "rules",
 ) -> TurnResponse:
+    dup = _find_duplicate_leave(drafts, store, today)
+    if dup:
+        dup_draft, existing_type = dup
+        return _duplicate_leave_response(dup_draft, existing_type, today, parse_source)
+
     saved: list[LedgerEntry] = []
     messages: list[WorkerMessageBundle] = []
     breakdowns: list[dict] = []

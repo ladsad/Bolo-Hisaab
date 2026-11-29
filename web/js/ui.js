@@ -124,6 +124,18 @@ export function renderCard(container, card, onQuickCommand) {
       .map((opt) => `<button type="button" class="primary-btn" data-cmd="${escapeHtml(opt)}">${escapeHtml(opt)}</button>`)
       .join("");
     container.innerHTML = `<div class="card confirm-card"><h3 class="card-title">Select option</h3><div class="action-row">${btns}</div></div>`;
+  } else if (card.type === "duplicate_leave") {
+    container.innerHTML = `
+      <div class="card danger-card">
+        <h3 class="card-title">⚠️ Leave already recorded</h3>
+        <p style="margin:0 0 10px">
+          <strong>${escapeHtml(card.staff_name || "Staff")}</strong> already has a
+          <strong>${escapeHtml(entryTypeLabel(card.existing_type))}</strong> on
+          <strong>${escapeHtml(card.date_label || card.entry_date)}</strong>.
+        </p>
+        <button type="button" class="secondary-btn full-width" data-cmd="Last wala hata do">Undo Last Entry</button>
+      </div>
+    `;
   } else if (card.type === "correct_field") {
     container.innerHTML = `
       <div class="card confirm-card">

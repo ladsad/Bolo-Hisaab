@@ -186,3 +186,65 @@ def test_multi_entry_ambiguous_name_and_missing_amount():
     r4 = process_turn(TurnRequest(utterance="500", today=TODAY, pending=r3.pending), store)
     assert r4.state == "confirm"
     assert r4.pending.entries[1].amount == 500
+
+
+def test_prevent_duplicate_same_day_leave_and_allow_after_undo():
+    store = ClientStore()
+    # Log full leave for Ramesh on 2026-11-27
+    r1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
+    assert r1.state == "confirm"
+    r2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "idle"
+    assert len(store.list_entries()) == 1
+
+    # Duplicate full leave same day -> blocked immediately
+    dup1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
+    assert dup1.state == "idle"
+    assert dup1.card["type"] == "duplicate_leave"
+    assert dup1.card["entry_date"] == "2026-11-27"
+    assert len(store.list_entries()) == 1
+
+    # Duplicate half leave same day -> also blocked
+    dup2 = process_turn(TurnRequest(utterance="Ramesh aadhe din ki chhutti kal", today=TODAY), store)
+    assert dup2.state == "idle"
+    assert dup2.card["type"] == "duplicate_leave"
+    assert len(store.list_entries()) == 1
+
+    # Advance on the same day is still allowed
+    adv1 = process_turn(TurnRequest(utterance="Ramesh ko 500 advance diya kal", today=TODAY), store)
+    assert adv1.state == "confirm"
+    adv2 = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=adv1.pending), store)
+    assert adv2.state == "idle"
+    assert len(store.list_entries()) == 2
+
+    # Undo both (advance first, then leave) -> re-logging half leave on 2026-11-27 works
+    for _ in range(2):
+        u1 = process_turn(TurnRequest(utterance="Last wala hata do", today=TODAY), store)
+        process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=u1.pending), store)
+    assert len(store.list_entries()) == 0
+
+    ok1 = process_turn(TurnRequest(utterance="Ramesh aadhe din ki chhutti kal", today=TODAY), store)
+    assert ok1.state == "confirm"
+
+
+def test_prevent_duplicate_leave_in_batch_and_stale_confirm():
+    store = ClientStore()
+    # Two leaves for the same worker on the same day in one compound utterance
+    batch = process_turn(
+        TurnRequest(utterance="Ramesh ne kal chhutti li aur Ramesh aadhe din ki chhutti kal", today=TODAY),
+        store,
+    )
+    assert batch.state == "idle"
+    assert batch.card["type"] == "duplicate_leave"
+    assert len(store.list_entries()) == 0
+
+    # Stale double-confirm replay with the same pending context cannot save twice
+    r1 = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
+    assert r1.state == "confirm"
+    first_confirm = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert len(first_confirm.saved_entries) == 1
+    stale_confirm = process_turn(TurnRequest(utterance="Haan", today=TODAY, pending=r1.pending), store)
+    assert stale_confirm.state == "idle"
+    assert stale_confirm.card["type"] == "duplicate_leave"
+    assert stale_confirm.saved_entries == []
+    assert len(store.list_entries()) == 1
