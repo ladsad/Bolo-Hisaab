@@ -163,6 +163,24 @@ html, body {
   white-space: nowrap;
 }
 
+.install-app-btn {
+  background: #ffffff;
+  color: var(--primary);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.install-app-btn:active {
+  transform: scale(0.97);
+}
+
 .bottom-nav {
   position: fixed;
   bottom: 0;

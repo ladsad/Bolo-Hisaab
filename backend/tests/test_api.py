@@ -128,3 +128,35 @@ def test_post_ledger_client_seed_when_empty(monkeypatch, tmp_path: Path):
     assert [s["name"] for s in data["staff"]] == ["Ramesh", "Sunita", "Sunil"]
     assert data["entries"] == []
     assert [s["name"] for s in data["ledger"]["staff"]] == ["Ramesh", "Sunita", "Sunil"]
+
+
+def test_pwa_assets_manifest_sw_and_icons(monkeypatch, tmp_path: Path):
+    client = _setup_env(monkeypatch, tmp_path, "sqlite")
+
+    manifest_resp = client.get("/manifest.json")
+    assert manifest_resp.status_code == 200
+    manifest = manifest_resp.json()
+    assert manifest["id"] == "/"
+    assert manifest["start_url"] == "/"
+    assert manifest["scope"] == "/"
+    assert manifest["display"] == "standalone"
+    icons = {(i["src"], i["sizes"], i["type"]) for i in manifest["icons"]}
+    assert ("/static/icons/icon-192.png", "192x192", "image/png") in icons
+    assert ("/static/icons/icon-512.png", "512x512", "image/png") in icons
+
+    sw_resp = client.get("/sw.js")
+    assert sw_resp.status_code == 200
+    assert "javascript" in sw_resp.headers.get("content-type", "").lower()
+    assert "no-cache" in sw_resp.headers.get("cache-control", "").lower()
+    assert "skipWaiting" in sw_resp.text
+    assert "clients.claim" in sw_resp.text
+
+    for icon_path in (
+        "/static/icons/icon-192.png",
+        "/static/icons/icon-512.png",
+        "/static/icons/apple-touch-icon.png",
+    ):
+        icon_resp = client.get(icon_path)
+        assert icon_resp.status_code == 200
+        assert icon_resp.headers.get("content-type", "").lower() == "image/png"
+        assert icon_resp.content.startswith(b"\x89PNG\r\n\x1a\n")

@@ -16,6 +16,7 @@ import {
 
 const DEFAULT_MIC_HINT = "Bolne ke liye ek baar dabayein · Tap once to speak";
 const TOUR_STORAGE_KEY = "bolo_hisaab_tour_seen_v1";
+let deferredInstallPrompt = null;
 
 const FOLLOWUP_STATES = new Set([
   "confirm",
@@ -59,6 +60,7 @@ const els = {
   storagePill: document.getElementById("storage-pill"),
   btnMute: document.getElementById("btn-mute"),
   btnHelp: document.getElementById("btn-help"),
+  btnInstall: document.getElementById("btn-install"),
   tourOverlay: document.getElementById("tour-overlay"),
   btnTourStart: document.getElementById("btn-tour-start"),
   btnResetTrigger: document.getElementById("btn-reset-trigger"),
@@ -411,7 +413,54 @@ async function performConfirmedReset() {
   await refreshLedger();
 }
 
+function isStandaloneMode() {
+  return Boolean(
+    window.matchMedia?.("(display-mode: standalone)")?.matches ||
+      window.navigator.standalone === true
+  );
+}
+
+function registerServiceWorker() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
+function wireInstallPrompt() {
+  if (isStandaloneMode()) {
+    els.btnInstall?.classList.add("hidden");
+    return;
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (!isStandaloneMode()) {
+      els.btnInstall?.classList.remove("hidden");
+    }
+  });
+
+  els.btnInstall?.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    els.btnInstall.classList.add("hidden");
+    promptEvent.prompt();
+    try {
+      await promptEvent.userChoice;
+    } catch {
+      // Ignore user prompt dismissal errors
+    }
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    els.btnInstall?.classList.add("hidden");
+  });
+}
+
 function wireEvents() {
+  wireInstallPrompt();
   document.querySelectorAll(".primary-tab-btn[data-main-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       switchMainTab(btn.dataset.mainTab);
@@ -548,6 +597,7 @@ function wireEvents() {
 }
 
 async function init() {
+  registerServiceWorker();
   wireEvents();
   updateQuickActionState();
   if (!hasSeenTour()) {

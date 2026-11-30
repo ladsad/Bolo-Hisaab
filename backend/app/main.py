@@ -146,3 +146,11 @@ if WEB_DIR.exists():
     @app.get("/manifest.json")
     def manifest() -> FileResponse:
         return FileResponse(str(WEB_DIR / "manifest.json"))
+
+    @app.get("/sw.js")
+    def service_worker() -> FileResponse:
+        return FileResponse(
+            str(WEB_DIR / "sw.js"),
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-cache"},
+        )
