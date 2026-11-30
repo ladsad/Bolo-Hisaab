@@ -1,0 +1,9 @@
+.venv
+docs
+data
+.git
+.pytest_cache
+.ruff_cache
+backend/tests
+*.db
+.env

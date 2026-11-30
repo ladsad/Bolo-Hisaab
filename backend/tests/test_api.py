@@ -1,3 +1,4 @@
+import importlib
 from pathlib import Path
 
 import pytest
@@ -165,3 +166,14 @@ def test_pwa_assets_manifest_sw_and_icons(monkeypatch, tmp_path: Path):
         assert icon_resp.status_code == 200
         assert icon_resp.headers.get("content-type", "").lower() == "image/png"
         assert icon_resp.content.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_vercel_entrypoint_defaults_to_client_storage(monkeypatch):
+    monkeypatch.delenv("STORAGE_BACKEND", raising=False)
+    module = importlib.reload(importlib.import_module("api.index"))
+    client = TestClient(module.app)
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert data["storage"] == "client"
