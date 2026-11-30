@@ -158,12 +158,27 @@
       <!-- Tab 3: Hisaab (Staff + History + Tucked-Away Demo/Developer Info) -->
       <section class="main-tab-panel" id="panel-ledger" role="tabpanel" aria-label="Hisaab">
         <section class="ledger-section">
+          <div class="month-stepper" role="group" aria-label="Select month">
+            <button type="button" id="btn-month-prev" class="month-nav-btn" aria-label="Previous month">‹</button>
+            <span id="ledger-month-label" class="month-label" aria-live="polite"></span>
+            <button type="button" id="btn-month-next" class="month-nav-btn" aria-label="Next month">›</button>
+          </div>
           <div class="tabs" role="tablist">
             <button type="button" class="tab-btn active" data-tab="staff" role="tab">Staff</button>
             <button type="button" class="tab-btn" data-tab="entries" role="tab">History</button>
           </div>
           <div id="tab-staff" class="tab-pane active"></div>
           <div id="tab-entries" class="tab-pane"></div>
+        </section>
+
+        <section class="settings-card" aria-label="Settings">
+          <div class="settings-row">
+            <span class="settings-label">Default Screen</span>
+            <div class="segmented-toggle" role="group" aria-label="Default landing screen">
+              <button type="button" class="seg-btn default-tab-btn active" data-default-tab="speak" aria-pressed="true">Bolo (Voice)</button>
+              <button type="button" class="seg-btn default-tab-btn" data-default-tab="quick" aria-pressed="false">Likho (Quick Action)</button>
+            </div>
+          </div>
         </section>
 
         <details class="dev-drawer" id="dev-info-drawer">

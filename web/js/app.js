@@ -16,6 +16,21 @@ import {
 
 const DEFAULT_MIC_HINT = "Bolne ke liye ek baar dabayein · Tap once to speak";
 const TOUR_STORAGE_KEY = "bolo_hisaab_tour_seen_v1";
+const DEFAULT_TAB_STORAGE_KEY = "bolo_hisaab_default_tab_v1";
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 let deferredInstallPrompt = null;
 
 const FOLLOWUP_STATES = new Set([
@@ -30,6 +45,7 @@ const FOLLOWUP_STATES = new Set([
 
 const appState = {
   activeTab: "speak",
+  selectedMonth: localTodayISO().slice(0, 7),
   clientMode: false,
   lang: "hi",
   pending: null,
@@ -119,6 +135,9 @@ const els = {
   responseZone: document.getElementById("response-zone"),
   tabStaff: document.getElementById("tab-staff"),
   tabEntries: document.getElementById("tab-entries"),
+  btnMonthPrev: document.getElementById("btn-month-prev"),
+  btnMonthNext: document.getElementById("btn-month-next"),
+  ledgerMonthLabel: document.getElementById("ledger-month-label"),
   voiceEnginePill: document.getElementById("voice-engine-pill"),
   storagePill: document.getElementById("storage-pill"),
   btnMute: document.getElementById("btn-mute"),
@@ -173,6 +192,53 @@ function closeTour({ markSeen = true } = {}) {
   if (!els.tourOverlay) return;
   els.tourOverlay.classList.add("hidden");
   if (markSeen) markTourSeen();
+}
+
+function formatMonthLabel(ym) {
+  const [y, m] = String(ym || "").split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return String(ym || "");
+  return `${SHORT_MONTHS[m - 1]} ${y}`;
+}
+
+function shiftMonth(ym, delta) {
+  const [y, m] = String(ym || localTodayISO().slice(0, 7)).split("-").map(Number);
+  const baseYear = Number.isFinite(y) ? y : new Date().getFullYear();
+  const baseMon = Number.isFinite(m) ? m : new Date().getMonth() + 1;
+  const idx = baseYear * 12 + (baseMon - 1) + delta;
+  const nextYear = Math.floor(idx / 12);
+  const nextMon = ((idx % 12) + 12) % 12 + 1;
+  return `${String(nextYear).padStart(4, "0")}-${String(nextMon).padStart(2, "0")}`;
+}
+
+function updateMonthLabel() {
+  if (!els.ledgerMonthLabel) return;
+  els.ledgerMonthLabel.textContent = formatMonthLabel(appState.selectedMonth);
+}
+
+function getDefaultTab() {
+  try {
+    return window.localStorage.getItem(DEFAULT_TAB_STORAGE_KEY) === "quick" ? "quick" : "speak";
+  } catch {
+    return "speak";
+  }
+}
+
+function updateDefaultTabButtons(tabName) {
+  document.querySelectorAll(".default-tab-btn[data-default-tab]").forEach((btn) => {
+    const active = btn.dataset.defaultTab === tabName;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function setDefaultTab(tabName) {
+  const normalized = tabName === "quick" ? "quick" : "speak";
+  try {
+    window.localStorage.setItem(DEFAULT_TAB_STORAGE_KEY, normalized);
+  } catch {
+    // Ignore storage failures in private browsing
+  }
+  updateDefaultTabButtons(normalized);
 }
 
 function setMicHint(text = DEFAULT_MIC_HINT) {
@@ -339,7 +405,9 @@ const recognizer = new VoiceRecognizer({
 });
 
 async function refreshLedger() {
-  const month = localTodayISO().slice(0, 7);
+  const month = appState.selectedMonth || localTodayISO().slice(0, 7);
+  appState.selectedMonth = month;
+  updateMonthLabel();
   try {
     const data = await fetchLedger(month, appState.clientMode);
     appState.staff = data.staff || [];
@@ -423,6 +491,12 @@ async function handleUtterance(utterance, source = "voice") {
       res.card?.type === "staff_added" ||
       (res.ledger?.staff?.length && res.ledger.staff.length !== appState.staff.length)
     ) {
+      const savedMonth = res.saved_entries?.[0]?.entry_date?.slice(0, 7);
+      const undoMonth = res.card?.type === "undo_done" ? res.card?.breakdowns?.[0]?.month : null;
+      const targetMonth = savedMonth || undoMonth;
+      if (targetMonth && /^\d{4}-\d{2}$/.test(targetMonth)) {
+        appState.selectedMonth = targetMonth;
+      }
       await refreshLedger();
     }
 
@@ -477,7 +551,8 @@ async function performConfirmedReset() {
   resetQuickActionSelections();
   els.resetConfirmBox?.classList.add("hidden");
   if (els.devInfoDrawer) els.devInfoDrawer.open = false;
-  switchMainTab("speak");
+  appState.selectedMonth = localTodayISO().slice(0, 7);
+  switchMainTab(getDefaultTab());
   await refreshLedger();
 }
 
@@ -619,6 +694,25 @@ function wireEvents() {
   });
   els.btnResetConfirm?.addEventListener("click", performConfirmedReset);
 
+  // Hisaab month stepper (Prev / Next month)
+  els.btnMonthPrev?.addEventListener("click", () => {
+    appState.selectedMonth = shiftMonth(appState.selectedMonth, -1);
+    updateMonthLabel();
+    refreshLedger();
+  });
+  els.btnMonthNext?.addEventListener("click", () => {
+    appState.selectedMonth = shiftMonth(appState.selectedMonth, 1);
+    updateMonthLabel();
+    refreshLedger();
+  });
+
+  // Configurable default landing tab (Bolo vs Likho)
+  document.querySelectorAll(".default-tab-btn[data-default-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setDefaultTab(btn.dataset.defaultTab);
+    });
+  });
+
   // Hisaab sub-tabs (Staff | History)
   document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -677,6 +771,10 @@ function wireEvents() {
 async function init() {
   registerServiceWorker();
   wireEvents();
+  const defaultTab = getDefaultTab();
+  updateDefaultTabButtons(defaultTab);
+  switchMainTab(defaultTab);
+  updateMonthLabel();
   updateQuickActionState();
   if (!hasSeenTour()) {
     openTour();

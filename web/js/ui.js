@@ -22,11 +22,16 @@ function breakdownMarkup(bd) {
   const leaveClass = bd.leave_deduction > 0 ? "amt-deduct" : "";
   const advCutClass = bd.advance_recovery > 0 ? "amt-deduct" : "";
   const carryClass = bd.advance_carry_forward > 0 ? "amt-deduct" : "";
+  const openingRow =
+    bd.opening_advance_balance > 0
+      ? `<div class="kv-row"><span>Pichla Baaki</span><strong class="amt-advance">${fmtInr(bd.opening_advance_balance)}</strong></div>`
+      : "";
   return `
     <div class="card">
       <h3 class="card-title">${escapeHtml(bd.staff_name)} (${escapeHtml(bd.role)}) · ${escapeHtml(bd.month)}</h3>
       <div class="kv-row"><span>Mahine ki Pagar (${bd.days_in_month} din)</span><strong>${fmtInr(bd.monthly_salary)}</strong></div>
       <div class="kv-row"><span>Chhutti Katauti (${bd.total_leave_days} din)</span><strong class="${leaveClass}">${bd.leave_deduction > 0 ? `-${fmtInr(bd.leave_deduction)}` : fmtInr(0)}</strong></div>
+      ${openingRow}
       <div class="kv-row"><span>Advance Katauti</span><strong class="${advCutClass}">${bd.advance_recovery > 0 ? `-${fmtInr(bd.advance_recovery)}` : fmtInr(0)}</strong></div>
       <div class="kv-row"><span>Agle Mahine Baaki</span><strong class="${carryClass}">${fmtInr(bd.advance_carry_forward)}</strong></div>
       <div class="kv-row total"><span>Dena Baaki</span><span class="amt-payable">${fmtInr(bd.net_payable)}</span></div>
@@ -258,20 +263,33 @@ export function renderStaffTab(container, breakdowns) {
     return;
   }
   container.innerHTML = breakdowns
-    .map(
-      (b) => `
+    .map((b) => {
+      const parts = [
+        `Pagar ${fmtInr(b.monthly_salary)}`,
+        `${b.total_leave_days} din chhutti`,
+      ];
+      if (b.opening_advance_balance > 0) {
+        parts.push(`<span class="amt-advance">Pichla Baaki ${fmtInr(b.opening_advance_balance)}</span>`);
+      }
+      if (b.advance_recovery > 0) {
+        parts.push(`<span class="amt-deduct">Adv Katauti -${fmtInr(b.advance_recovery)}</span>`);
+      }
+      if (b.advance_carry_forward > 0) {
+        parts.push(`<span class="amt-deduct">Agle Mahine Baaki ${fmtInr(b.advance_carry_forward)}</span>`);
+      }
+      return `
     <div class="staff-row">
       <div>
         <div class="staff-name">${escapeHtml(b.staff_name)} <span class="badge-tag">${escapeHtml(b.role)}</span></div>
-        <div class="staff-meta">Pagar ${fmtInr(b.monthly_salary)} · ${b.total_leave_days} din chhutti${b.advance_carry_forward > 0 ? ` · <span class="amt-deduct">Baaki ${fmtInr(b.advance_carry_forward)}</span>` : ""}</div>
+        <div class="staff-meta">${parts.join(" · ")}</div>
       </div>
       <div class="staff-pay">
         <div class="staff-net amt-payable">${fmtInr(b.net_payable)}</div>
         <div class="staff-meta">Dena Baaki</div>
       </div>
     </div>
-  `
-    )
+  `;
+    })
     .join("");
 }
 
