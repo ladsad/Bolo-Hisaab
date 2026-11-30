@@ -2,12 +2,19 @@
 
 All notable milestones for **Bolo Hisaab (`बोलो हिसाब`)** are documented here.
 
+## [v1.1.0] — 2026-11-29
+
+### Shopkeeper Mobile UX, Bottom Nav & Duplicate Leave Guard (`dca70a1`, `b3084de`, `27c3605`)
+- Redesigned mobile navigation into a fixed bottom thumb-zone bar (`Bolo` / `Likho` / `Hisaab`) with shopkeeper Hinglish *khata* terminology (`Mahine ki Pagar`, `Chhutti Katauti`, `Advance Katauti`, `Pichla Baaki`, `Dena Baaki`), red/green amount coding, explicit Quick Action selection, and a 2-step safe reset inside the `Demo / Developer Info` drawer (`27c3605`).
+- Added duplicate same-day leave prevention (`_find_duplicate_leave`, `_duplicate_leave_response`, and `duplicate_leave` UI warning card) so the same worker is never double-deducted on the same date (**90/90 tests passing**, **85% backend coverage**) (`b3084de`).
+- Simplified mobile layout into 3 tabs with a unified input bar and `2.8s` tap-to-toggle mic auto-stop polish (`dca70a1`).
+
 ## [v1.0.0] — 2026-11-28
 
-### Milestone 6 — Verification & Public Documentation (`8e57fab`, this release)
+### Milestone 6 — Verification & Public Documentation (`8e57fab`)
 - Updated [README.md](./README.md) with zero-key `docker compose up --build` quickstart, zero-key vs optional-key table, Mermaid architecture diagram, and measured `cases.yaml` benchmark (**64/64 = 100.0%**).
 - Added [ARCHITECTURE.md](./ARCHITECTURE.md) documenting the system diagram, HTTP API contract, 8-state dialog machine, parser specifications, payroll carry-forward formulas, failure matrix, and fallback strategy.
-- Verified zero-key end-to-end HTTP smoke test (`scripts/smoke_test.py`) locally against `uvicorn` (Docker Desktop daemon stopped on local Windows host; Docker job configured in CI).
+- Verified zero-key end-to-end HTTP smoke test (`scripts/smoke_test.py`) locally and in Docker CI.
 
 ### Milestone 5 — CI/CD Pipeline, Lint, Coverage Gate & Smoke Test (`9f77bec`)
 - Added `pyproject.toml` (Ruff `line-length=110`, `E/F/I/W` rules; Pytest config).

@@ -1,6 +1,7 @@
 # Bolo Hisaab (बोलो हिसाब)
 
-![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2ea44f)
+[![CI](https://github.com/ladsad/Bolo-Hisaab/actions/workflows/ci.yml/badge.svg)](https://github.com/ladsad/Bolo-Hisaab/actions/workflows/ci.yml)
+![Tests](https://img.shields.io/badge/Tests-90%2F90%20Passing%20(85%25%20cov)-0f5132)
 ![Zero Keys](https://img.shields.io/badge/Zero%20Keys%20Required-100%25%20Local%20Core-0f5132)
 ![Parser Benchmark](https://img.shields.io/badge/Parser%20Benchmark-64%2F64%20(100.0%25)-0f5132)
 
@@ -14,6 +15,8 @@ Built for **India Runs on Voice (Scaler × Wispr Flow)** — Theme: *Livelihoods
 ## Quick Start (Zero Keys Required)
 
 ```bash
+git clone https://github.com/ladsad/Bolo-Hisaab.git
+cd Bolo-Hisaab
 docker compose up --build
 ```
 
@@ -45,7 +48,9 @@ No `.env` file and no secret API keys are required. The container starts directl
   - Unknown staff (`"Mohan ne kal chhutti li"` → offers to add new staff + asks monthly salary)
   - Missing fields (`"Sunita ko advance diya"` → asks only `"Kitne rupaye?"`)
   - Large advances (>₹5,000 or >50% of monthly salary) require a second spoken confirmation
+  - Duplicate same-day leave prevention refuses double-deducting the same worker on the same date until undone
   - Two silence/noise failures automatically reveal the large touch keypad
+  - Mobile bottom-nav (`Bolo`, `Likho`, `Hisaab`) with 2-step safe demo reset inside `Demo / Developer Info`
 - **Worker’s Phone Preview:** WhatsApp-style voice note generated in **Hindi, Marathi, and English** with audio playback and simulated Send.
 - **Undo & spoken queries:** `"Last wala hata do"`, `"Ramesh ka hisaab bata"`, `"Kis par advance baaki hai?"`, and 2-in-1 commands (`"Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya"`).
 
@@ -105,7 +110,7 @@ pip install -r requirements.txt
 # Start live app on http://localhost:8000
 uvicorn backend.app.main:app --reload --port 8000
 
-# Run full test suite, parser benchmark, and zero-key HTTP smoke test
+# Run full test suite (90/90 passing, 85% backend coverage), parser benchmark (64/64 = 100.0%), and zero-key HTTP smoke test
 pytest -v
 python scripts/eval_parser.py
 python scripts/smoke_test.py http://localhost:8000

@@ -9,7 +9,8 @@
 ```
 +-------------------------------------------------------------------+
 | Mobile Web Client (web/index.html, style.css, web/js/*.js)        |
-| - Web Speech API (hi-IN / en-IN, 2s silence auto-stop)            |
+| - 3-tab bottom nav (Bolo / Likho / Hisaab) + 2-step safe reset    |
+| - Web Speech API (hi-IN / en-IN, 2.8s silence auto-stop)          |
 | - Typed input + 2-failure Touch Pad + Sample spoken chips         |
 | - Collapsible Voice Debug drawer (Raw / Normalized / State / Src) |
 | - Browser SpeechSynthesis (hi-IN / mr-IN / en-IN) + Worker Phone  |
@@ -28,7 +29,7 @@
 | dialog.py    |   | payroll.py      |   | store/                   |
 | 8-state turn |   | Daily rate &    |   | Store ABC                |
 | state machine|   | multi-month     |   | - SQLiteStore (Docker)   |
-+------+-------+   | advance carry-  |   | - ClientStore (Vercel /  |
++------+-------+   | advance carry-  |   | - ClientStore (stateless |
        |           | forward engine  |   |   browser localStorage)  |
        v           +-----------------+   +--------------------------+
 +--------------+            |
@@ -201,6 +202,7 @@ Nothing is persisted to the ledger before explicit user confirmation.
 | Large advance (`> ₹5,000` or `> 50%` pay) | Enters `confirm_large_advance` requiring a second explicit `"Haan"` |
 | Mistake caught at read-back | `"Nahi"` enters `correct_field`; `"Nahi, 1500 tha"` patches inline without restarting |
 | Mistake after saving | `"Last wala hata do"` enters `confirm_undo`; `"Haan"` soft-undoes entry and recalculates payroll |
+| Duplicate same-day leave | Detects existing active leave for the same staff + date (`_find_duplicate_leave`) and returns a `duplicate_leave` warning card without double-deducting |
 | Missing `WISPR_API_KEY` / `LLM_API_KEY` | App boots normally; `/api/transcribe` returns HTTP `503` `"key not set"`; core uses Browser Web Speech + deterministic Python rules |
 
 ---
@@ -212,4 +214,4 @@ Nothing is persisted to the ledger before explicit user confirmation.
 | **Speech-to-Text** | Browser Web Speech API (`hi-IN`, `en-IN`) | Wispr Flow API proxy (`POST /api/transcribe`) | Typed input box, sample command chips, 2-failure touch keypad |
 | **NLU / Parsing** | Deterministic Python rule parser (`64/64 = 100.0%` on `cases.yaml`) | OpenAI-compatible LLM (`LLM_API_KEY` or local Ollama `LLM_BASE_URL`) | Rule parser remains primary; LLM is skipped automatically if unset or failing |
 | **Text-to-Speech** | Browser `SpeechSynthesis` (`hi-IN`, `mr-IN`, `en-IN`) | Same | Always-visible confirmation, breakdown, and WhatsApp text cards |
-| **Persistence** | SQLite (`SQLiteStore`, Docker volume) | Browser-held JSON ledger (`ClientStore`, stateless/Vercel) | Identical `Store` protocol and turn outputs in both modes |
+| **Persistence** | SQLite (`SQLiteStore`, Docker volume) | Browser-held JSON ledger (`ClientStore`, stateless browser-held) | Identical `Store` protocol and turn outputs in both modes |
