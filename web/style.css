@@ -708,6 +708,7 @@ html, body {
   border-radius: 14px;
   padding: 12px 14px;
   box-shadow: var(--shadow);
+  scroll-margin-top: 12px;
 }
 
 .reply-top {
@@ -1049,6 +1050,10 @@ html, body {
 
 .amt-deduct {
   color: var(--danger);
+}
+
+.amt-advance {
+  color: #b45309;
 }
 
 .amt-payable {

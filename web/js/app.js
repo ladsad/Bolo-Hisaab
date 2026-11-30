@@ -325,8 +325,13 @@ async function handleUtterance(utterance, source = "voice") {
       await refreshLedger();
     }
 
-    if (appState.activeTab === "quick" && res.card?.type) {
-      els.replyBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (
+      (appState.activeTab === "speak" || appState.activeTab === "quick") &&
+      (res.card?.type || res.worker_messages?.length)
+    ) {
+      requestAnimationFrame(() => {
+        els.replyBanner.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     }
 
     speakText(res.reply_text, res.reply_lang || "hi-IN", {

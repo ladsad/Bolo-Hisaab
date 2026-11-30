@@ -28,7 +28,7 @@ function breakdownMarkup(bd) {
       <div class="kv-row"><span>Mahine ki Pagar (${bd.days_in_month} din)</span><strong>${fmtInr(bd.monthly_salary)}</strong></div>
       <div class="kv-row"><span>Chhutti Katauti (${bd.total_leave_days} din)</span><strong class="${leaveClass}">${bd.leave_deduction > 0 ? `-${fmtInr(bd.leave_deduction)}` : fmtInr(0)}</strong></div>
       <div class="kv-row"><span>Advance Katauti</span><strong class="${advCutClass}">${bd.advance_recovery > 0 ? `-${fmtInr(bd.advance_recovery)}` : fmtInr(0)}</strong></div>
-      <div class="kv-row"><span>Pichla Baaki</span><strong class="${carryClass}">${fmtInr(bd.advance_carry_forward)}</strong></div>
+      <div class="kv-row"><span>Agle Mahine Baaki</span><strong class="${carryClass}">${fmtInr(bd.advance_carry_forward)}</strong></div>
       <div class="kv-row total"><span>Dena Baaki</span><span class="amt-payable">${fmtInr(bd.net_payable)}</span></div>
     </div>
   `;
@@ -281,17 +281,20 @@ export function renderEntriesTab(container, entries) {
     return;
   }
   container.innerHTML = entries
-    .map(
-      (e) => `
+    .map((e) => {
+      const isAdvance = e.entry_type === "advance";
+      const amtClass = isAdvance ? "amt-advance" : "amt-deduct";
+      const amtDisplay = isAdvance ? fmtInr(e.amount) : `-${fmtInr(e.amount)}`;
+      return `
     <div class="entry-row ${e.undone ? "undone" : ""}">
       <div class="entry-head">
         <span>${escapeHtml(e.staff_name)} · ${escapeHtml(entryTypeLabel(e.entry_type))}</span>
-        <span class="amt-deduct">-${fmtInr(e.amount)}</span>
+        <span class="${amtClass}">${amtDisplay}</span>
       </div>
       <div class="staff-meta">${escapeHtml(e.entry_date)}${e.undone ? " · UNDONE" : ""}</div>
       <p class="entry-raw">“${escapeHtml(e.raw_transcript)}”</p>
     </div>
-  `
-    )
+  `;
+    })
     .join("");
 }

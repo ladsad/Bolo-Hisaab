@@ -1,5 +1,6 @@
 let muted = false;
 let speaking = false;
+let safetyTimer = null;
 
 export function isMuted() {
   return muted;
@@ -19,6 +20,10 @@ export function toggleMute() {
 }
 
 export function stopSpeaking() {
+  if (safetyTimer) {
+    clearTimeout(safetyTimer);
+    safetyTimer = null;
+  }
   speaking = false;
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
@@ -53,11 +58,19 @@ export function speakText(text, lang = "hi-IN", { onEnd, onStart } = {}) {
   }
 
   window.speechSynthesis.cancel();
+  if (safetyTimer) {
+    clearTimeout(safetyTimer);
+    safetyTimer = null;
+  }
   speaking = true;
   let settled = false;
   const finish = () => {
     if (settled) return;
     settled = true;
+    if (safetyTimer) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
     speaking = false;
     if (onEnd) onEnd();
   };
@@ -80,6 +93,18 @@ export function speakText(text, lang = "hi-IN", { onEnd, onStart } = {}) {
   utter.onerror = finish;
 
   window.speechSynthesis.speak(utter);
+
+  const fallbackMs = Math.max(4500, text.length * 120);
+  const checkFallback = () => {
+    safetyTimer = null;
+    if (settled) return;
+    if (!window.speechSynthesis.speaking) {
+      finish();
+    } else {
+      safetyTimer = setTimeout(checkFallback, 1000);
+    }
+  };
+  safetyTimer = setTimeout(checkFallback, fallbackMs);
 }
 
 // Pre-warm voices list on browsers that populate asynchronously
