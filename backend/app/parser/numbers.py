@@ -3,6 +3,8 @@ from __future__ import annotations
 import re
 from typing import Optional
 
+from .dates import DAY_WORD_MAP, MONTH_MAP
+
 UNIT_WORDS: dict[str, int] = {
     # Hindi
     "ek": 1,
@@ -99,8 +101,27 @@ ALL_NUMBER_TOKENS = (
 _LEAVE_COUNT_PATTERN = re.compile(
     r"\b(?:\d+(?:\.\d+)?|ek|do|teen|char|paanch|aadha|poora|one|two|three|four|five|half|full)\s+(?:din|days?|day)\b"
 )
+_MONTH_PAT = "|".join(sorted(MONTH_MAP.keys(), key=len, reverse=True))
+_DAY_WORD_PAT = "|".join(sorted(DAY_WORD_MAP.keys(), key=len, reverse=True))
+_DAY_NUM = r"(?:3[01]|[12]\d|0?[1-9])"
+_MONTH_NUM = r"(?:1[0-2]|0?[1-9])"
 _EXPLICIT_DATE_PATTERN = re.compile(
-    r"\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\s+(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec|tareekh)|(?:january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\s+\d{1,2})\b"
+    rf"(?:"
+    rf"\b\d{{4}}-\d{{2}}-\d{{2}}\b|"
+    rf"(?<![\d/-]){_DAY_NUM}/{_MONTH_NUM}(?:/(?:\d{{4}}|\d{{2}}))?(?![\d/-])|"
+    rf"(?<![\d/-]){_DAY_NUM}-{_MONTH_NUM}(?:-(?:\d{{4}}|\d{{2}}))?(?![\d/-])|"
+    rf"\b{_DAY_NUM}(?:st|nd|rd|th)?(?:\s+of)?\s+(?:{_MONTH_PAT})(?:,?\s+20[1-3]\d)?\b|"
+    rf"\b(?:{_DAY_WORD_PAT})(?:\s+of)?\s+(?:{_MONTH_PAT})(?:,?\s+20[1-3]\d)?\b|"
+    rf"\b(?:{_MONTH_PAT})\s+{_DAY_NUM}(?:st|nd|rd|th)?(?:,?\s+20[1-3]\d)?\b|"
+    rf"\b(?:{_MONTH_PAT})\s+(?:{_DAY_WORD_PAT})"
+    r"(?!\s+(?:sau|hazaar|hundred|thousand|lakh|k|rupaye|advance)\b)"
+    rf"(?:,?\s+20[1-3]\d)?\b|"
+    rf"\b{_DAY_NUM}(?:st|nd|rd|th)?\s+tareekh\b|"
+    rf"\b(?:{_DAY_WORD_PAT})\s+tareekh\b|"
+    rf"\b{_DAY_NUM}(?:st|nd|rd|th)\b(?!\s+half\b)|"
+    rf"(?<![\d./-]){_DAY_NUM}\s+ko\b|"
+    rf"\b(?:{_DAY_WORD_PAT})\s+ko\b"
+    rf")"
 )
 
 

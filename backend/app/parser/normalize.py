@@ -211,12 +211,13 @@ _WORD_REPLACEMENTS: list[tuple[str, str]] = [
     (r"\bjanava?ri\b|\bjanwari\b", "january"),
     (r"\bfarava?ri\b|\bfarwari\b|\bpharavari\b", "february"),
     (r"\baprail\b", "april"),
+    (r"\bjun\b", "june"),
     (r"\bjulai\b|\bjulaai\b", "july"),
     (r"\bagast\b", "august"),
-    (r"\bsitambar\b|\bsitamber\b", "september"),
-    (r"\baktubar\b|\bactubar\b|\boktubar\b", "october"),
-    (r"\bna[vw]ambar\b|\bna[vw]amber\b|\bnovambar\b", "november"),
-    (r"\bdisambar\b|\bdisamber\b", "december"),
+    (r"\bsita[nm]b[ae]r\b", "september"),
+    (r"\baa?ktubar\b|\bactubar\b|\boktubar\b", "october"),
+    (r"\bna[vw]a[nm]b[ae]r\b|\bno[vw]a[nm]b[ae]r\b", "november"),
+    (r"\bdisa[nm]b[ae]r\b", "december"),
     # Indian number idioms, Devanagari short-vowel spellings & ASR slips
     (r"\bhajaa?r\b|\bhazaa?r\b", "hazaar"),
     (r"\bdedh?\b|\bderh\b|\bdehd\b|\bdead\b(?=\s+(?:sau|so|hazaar|hundred|thousand))", "dedh"),
@@ -270,6 +271,17 @@ _COMPILED_REPLACEMENTS = [(re.compile(pat), repl) for pat, repl in _WORD_REPLACE
 _SO_SAU_RE = re.compile(
     r"\b(dedh|dhai|sawa|sava|paune|pone|sadhe|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau)\s+so\b"
 )
+_MAI_AFTER_DAY_RE = re.compile(
+    r"(\b(?:(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?(?:\s+of)?|tareekh|"
+    r"ek|do|teen|char|paanch|chhe|che|saat|aath|nau|das|gyarah|barah|terah|chaudah|pandrah|"
+    r"solah|satrah|atharah|unnees|bees|ikkees|baees|teees|chaubees|pachees|pachchis|"
+    r"chhabbees|sattaees|atthaees|untees|tees|ikattees|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|"
+    r"fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty)\s+)maii?\b"
+)
+_MAI_BEFORE_DAY_RE = re.compile(
+    r"\bmaii?(?=\s+(?:(?:3[01]|[12]\d|0?[1-9])(?:st|nd|rd|th)?|tareekh)\b)"
+)
 
 
 def normalize_utterance(raw_text: str) -> str:
@@ -291,5 +303,8 @@ def normalize_utterance(raw_text: str) -> str:
 
     # Normalize "so" -> "sau" after fraction/number replacements (e.g. "सबा दो सो" -> "sawa do sau")
     text = _SO_SAU_RE.sub(r"\1 sau", text)
+    # Normalize Hindi "मई" (mai/maii) -> "may" only adjacent to day numbers or "tareekh"
+    text = _MAI_AFTER_DAY_RE.sub(r"\1may", text)
+    text = _MAI_BEFORE_DAY_RE.sub("may", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text

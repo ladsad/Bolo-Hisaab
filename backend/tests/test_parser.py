@@ -60,3 +60,76 @@ def test_spoken_case(case: dict):
     if "date_inferred_today" in exp:
         assert clause.parsed_date is not None
         assert clause.parsed_date.inferred_today is exp["date_inferred_today"]
+
+
+@pytest.mark.parametrize(
+    ("utterance", "expected_date"),
+    [
+        ("रमेश ने 14 सितंबर को छुट्टी ली", "2026-09-14"),
+        ("रमेश ने 14 नवंबर को छुट्टी ली", "2026-11-14"),
+        ("रमेश ने 14 नवम्बर को छुट्टी ली", "2026-11-14"),
+        ("रमेश ने 14 दिसंबर को छुट्टी ली", "2026-12-14"),
+        ("रमेश ने 14 दिसम्बर को छुट्टी ली", "2026-12-14"),
+        ("रमेश ने 14 मई को छुट्टी ली", "2026-05-14"),
+        ("रमेश ने 14 जून को छुट्टी ली", "2026-06-14"),
+        ("रमेश ने 14 अक्टूबर को छुट्टी ली", "2026-10-14"),
+        ("रमेश ने 14 ऑक्टूबर को छुट्टी ली", "2026-10-14"),
+        ("Ramesh took leave on 14th november 2026", "2026-11-14"),
+        ("Ramesh took leave on 1st dec", "2026-12-01"),
+        ("Ramesh took leave on 2nd nov", "2026-11-02"),
+        ("Ramesh took leave on 3rd dec", "2026-12-03"),
+        ("Ramesh took leave nov 25th", "2026-11-25"),
+        ("Ramesh ne 25/11/2026 ko chhutti li", "2026-11-25"),
+        ("Ramesh ne 25/11/26 ko chhutti li", "2026-11-25"),
+        ("Ramesh ne 25-11 ko chhutti li", "2026-11-25"),
+        ("Ramesh ne 25-11-2026 ko chhutti li", "2026-11-25"),
+        ("Ramesh ne pandrah tareekh ko chhutti li", "2026-11-15"),
+        ("Ramesh ne bees november ko chhutti li", "2026-11-20"),
+    ],
+)
+def test_explicit_date_variants(utterance: str, expected_date: str):
+    result = parse_utterance(utterance, DEFAULT_DEMO_STAFF, _TODAY)
+    clause = result.clauses[0]
+    assert clause.parsed_date is not None
+    assert clause.parsed_date.resolved.isoformat() == expected_date
+    assert clause.parsed_date.inferred_today is False
+
+
+def test_invalid_numeric_date_falls_back_to_today():
+    result = parse_utterance("Ramesh ne 32/13 ko chhutti li", DEFAULT_DEMO_STAFF, _TODAY)
+    clause = result.clauses[0]
+    assert clause.parsed_date is not None
+    assert clause.parsed_date.resolved == _TODAY
+    assert clause.parsed_date.inferred_today is True
+
+
+def test_mai_pronoun_not_treated_as_may():
+    result = parse_utterance("mai aaj chhutti par hu", DEFAULT_DEMO_STAFF, _TODAY)
+    clause = result.clauses[0]
+    assert clause.parsed_date is not None
+    assert clause.parsed_date.resolved == _TODAY
+    assert clause.parsed_date.inferred_today is False
+
+
+@pytest.mark.parametrize(
+    ("utterance", "expected_date", "expected_amount", "expected_inferred"),
+    [
+        ("on 14th November gave Sunita 2000 advance", "2026-11-14", 2000, False),
+        ("Sunita ko 25/11/2026 ko 1500 advance diya", "2026-11-25", 1500, False),
+        ("Sunita ko 15th November 2000 advance diya", "2026-11-15", 2000, False),
+        ("Sunita ko 14th November ko advance diya", "2026-11-14", None, False),
+        ("Sunita ko 2500 advance diya", "2026-11-28", 2500, True),
+    ],
+)
+def test_date_does_not_leak_into_amount(
+    utterance: str,
+    expected_date: str,
+    expected_amount: int | None,
+    expected_inferred: bool,
+):
+    result = parse_utterance(utterance, DEFAULT_DEMO_STAFF, _TODAY)
+    clause = result.clauses[0]
+    assert clause.parsed_date is not None
+    assert clause.parsed_date.resolved.isoformat() == expected_date
+    assert clause.parsed_date.inferred_today is expected_inferred
+    assert clause.amount == expected_amount

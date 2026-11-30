@@ -101,6 +101,70 @@ cases:
       intent: full_leave
       staff: Ramesh
       date: "2026-11-14"
+      date_inferred_today: false
+
+  - id: full_leave_ordinal_day_month
+    category: full_leave
+    utterance: "Ramesh took leave on 14th November"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-14"
+      date_inferred_today: false
+
+  - id: full_leave_ordinal_month_day
+    category: full_leave
+    utterance: "Ramesh took leave November 25th"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-25"
+      date_inferred_today: false
+
+  - id: full_leave_ordinal_of_month
+    category: full_leave
+    utterance: "Sunita took leave on 14th of November"
+    expected:
+      intent: full_leave
+      staff: Sunita
+      date: "2026-11-14"
+      date_inferred_today: false
+
+  - id: full_leave_devanagari_november
+    category: full_leave
+    utterance: "रमेश ने 14 नवंबर को छुट्टी ली"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-14"
+      date_inferred_today: false
+
+  - id: full_leave_numeric_dd_mm
+    category: full_leave
+    utterance: "Ramesh ne 25/11 ko chhutti li"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-25"
+      date_inferred_today: false
+
+  - id: full_leave_bare_day_ko
+    category: full_leave
+    utterance: "Sunil ne 20 ko chhutti li"
+    expected:
+      intent: full_leave
+      staff: Sunil
+      date: "2026-11-20"
+      date_inferred_today: false
+
+  - id: full_leave_bare_ordinal
+    category: full_leave
+    utterance: "Ramesh took leave on the 22nd"
+    expected:
+      intent: full_leave
+      staff: Ramesh
+      date: "2026-11-22"
+      date_inferred_today: false
 
   - id: full_leave_weekday_hindi
     category: full_leave
@@ -299,6 +363,16 @@ cases:
       staff: Ramesh
       amount: 2500
       date: "2026-11-27"
+
+  - id: advance_explicit_ordinal_date
+    category: advance_numbers
+    utterance: "Sunita ko 15th November ko 2000 advance diya"
+    expected:
+      intent: advance
+      staff: Sunita
+      amount: 2000
+      date: "2026-11-15"
+      date_inferred_today: false
 
   # --- Devanagari & Hinglish real-ASR mishearings + loanwords ---
   - id: asr_devanagari_chhoti_slip
