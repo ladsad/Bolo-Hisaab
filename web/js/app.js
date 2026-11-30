@@ -15,6 +15,7 @@ import {
 } from "./ui.js";
 
 const DEFAULT_MIC_HINT = "Bolne ke liye ek baar dabayein · Tap once to speak";
+const TOUR_STORAGE_KEY = "bolo_hisaab_tour_seen_v1";
 
 const FOLLOWUP_STATES = new Set([
   "confirm",
@@ -57,6 +58,9 @@ const els = {
   voiceEnginePill: document.getElementById("voice-engine-pill"),
   storagePill: document.getElementById("storage-pill"),
   btnMute: document.getElementById("btn-mute"),
+  btnHelp: document.getElementById("btn-help"),
+  tourOverlay: document.getElementById("tour-overlay"),
+  btnTourStart: document.getElementById("btn-tour-start"),
   btnResetTrigger: document.getElementById("btn-reset-trigger"),
   resetConfirmBox: document.getElementById("reset-confirm-box"),
   btnResetConfirm: document.getElementById("btn-reset-confirm"),
@@ -74,6 +78,37 @@ const els = {
   dbgState: document.getElementById("dbg-state"),
   dbgSource: document.getElementById("dbg-source"),
 };
+
+function hasSeenTour() {
+  try {
+    return window.localStorage.getItem(TOUR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markTourSeen() {
+  try {
+    window.localStorage.setItem(TOUR_STORAGE_KEY, "1");
+  } catch {
+    // Ignore storage failures in private browsing
+  }
+}
+
+function openTour() {
+  if (!els.tourOverlay) return;
+  if (recognizer.listening) {
+    recognizer.stop();
+  }
+  els.tourOverlay.classList.remove("hidden");
+  els.btnTourStart?.focus();
+}
+
+function closeTour({ markSeen = true } = {}) {
+  if (!els.tourOverlay) return;
+  els.tourOverlay.classList.add("hidden");
+  if (markSeen) markTourSeen();
+}
 
 function setMicHint(text = DEFAULT_MIC_HINT) {
   if (!els.micHint) return;
@@ -428,6 +463,26 @@ function wireEvents() {
     els.btnMute.setAttribute("aria-pressed", String(nowMuted));
   });
 
+  els.btnHelp?.addEventListener("click", () => {
+    openTour();
+  });
+
+  els.btnTourStart?.addEventListener("click", () => {
+    closeTour({ markSeen: true });
+  });
+
+  els.tourOverlay?.addEventListener("click", (e) => {
+    if (e.target === els.tourOverlay) {
+      closeTour({ markSeen: true });
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && els.tourOverlay && !els.tourOverlay.classList.contains("hidden")) {
+      closeTour({ markSeen: true });
+    }
+  });
+
   // Safe 2-step confirmed reset in Demo / Developer Info
   els.btnResetTrigger?.addEventListener("click", () => {
     els.resetConfirmBox?.classList.remove("hidden");
@@ -495,6 +550,9 @@ function wireEvents() {
 async function init() {
   wireEvents();
   updateQuickActionState();
+  if (!hasSeenTour()) {
+    openTour();
+  }
   try {
     const health = await fetchHealth();
     appState.clientMode = health.storage === "client";

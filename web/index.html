@@ -22,6 +22,7 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="btn-help" class="help-icon-btn" type="button" title="Kaise use karein (Quick Guide)" aria-label="Open quick guide">?</button>
         <button id="btn-mute" class="audio-toggle-btn" type="button" title="Toggle voice output" aria-label="Toggle voice output" aria-pressed="false">🔊 Awaaz On</button>
       </div>
     </header>
@@ -238,6 +239,40 @@
         <span>Hisaab</span>
       </button>
     </nav>
+  </div>
+
+  <!-- First-Time 3-Step Voice Tutorial Overlay -->
+  <div id="tour-overlay" class="tour-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-card">
+      <div class="tour-header">
+        <h2 id="tour-title" class="tour-title">Bolo Hisaab kaise use karein</h2>
+        <p class="tour-subtitle">3 simple steps · How to use</p>
+      </div>
+      <ol class="tour-steps">
+        <li class="tour-step">
+          <span class="tour-step-icon" aria-hidden="true">🎤</span>
+          <div class="tour-step-body">
+            <div class="tour-step-title">1. Bolo</div>
+            <p class="tour-step-desc">Tap the mic once and speak — e.g. <em>“Ramesh ne kal chhutti li”</em> or <em>“Sunita ko 2000 advance diya”</em>.</p>
+          </div>
+        </li>
+        <li class="tour-step">
+          <span class="tour-step-icon" aria-hidden="true">✅</span>
+          <div class="tour-step-body">
+            <div class="tour-step-title">2. Check &amp; Haan</div>
+            <p class="tour-step-desc">App reads back the entry. Nothing saves until you say <strong>“Haan”</strong> (or tap Confirm).</p>
+          </div>
+        </li>
+        <li class="tour-step">
+          <span class="tour-step-icon" aria-hidden="true">💬</span>
+          <div class="tour-step-body">
+            <div class="tour-step-title">3. Worker Voice Note</div>
+            <p class="tour-step-desc">Worker gets a spoken salary update in Hindi, Marathi, or English.</p>
+          </div>
+        </li>
+      </ol>
+      <button type="button" id="btn-tour-start" class="primary-btn full-width tour-cta">Shuru Karein (Start)</button>
+    </div>
   </div>
 
   <script type="module" src="/static/js/app.js"></script>
