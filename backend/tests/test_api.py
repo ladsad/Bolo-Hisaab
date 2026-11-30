@@ -21,6 +21,11 @@ def test_home_health_staff_and_transcribe_zero_key(monkeypatch, tmp_path: Path):
     home = client.get("/")
     assert home.status_code == 200
     assert "Bolo Hisaab" in home.text
+    assert home.headers.get("cache-control") == "no-cache"
+
+    css = client.get("/static/style.css")
+    assert css.status_code == 200
+    assert css.headers.get("cache-control") == "no-cache"
 
     health = client.get("/api/health").json()
     assert health["status"] == "ok"
