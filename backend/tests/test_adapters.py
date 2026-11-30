@@ -31,6 +31,9 @@ def test_worker_messages_half_leave_and_advance_and_undo():
     bundle_half = build_worker_message_bundle(staff, half_entry, bd_half, today)
     assert "आधे दिन" in bundle_half.variants["hi"].text
     assert "अर्ध्या दिवसाची" in bundle_half.variants["mr"].text
+    assert bundle_half.variants["pa"].label == "ਪੰਜਾਬੀ"
+    assert bundle_half.variants["pa"].tts_lang == "pa-IN"
+    assert "ਅੱਧੇ ਦਿਨ" in bundle_half.variants["pa"].text
     assert "half-day leave" in bundle_half.variants["en"].text
 
     adv_entry = LedgerEntry(
@@ -45,11 +48,13 @@ def test_worker_messages_half_leave_and_advance_and_undo():
     bundle_adv = build_worker_message_bundle(staff, adv_entry, bd_adv, today)
     assert "₹1,500" in bundle_adv.variants["hi"].text
     assert "₹1,500" in bundle_adv.variants["mr"].text
+    assert "₹1,500" in bundle_adv.variants["pa"].text
     assert "carries forward" in bundle_adv.variants["en"].text
 
     bundle_undo = build_worker_message_bundle(staff, adv_entry, bd_adv, today, is_undo=True)
     assert "हटा दी गई" in bundle_undo.variants["hi"].text
     assert "रद्द केली" in bundle_undo.variants["mr"].text
+    assert "ਹਟਾ ਦਿੱਤੀ ਗਈ" in bundle_undo.variants["pa"].text
     assert "cancelled" in bundle_undo.variants["en"].text
 
 

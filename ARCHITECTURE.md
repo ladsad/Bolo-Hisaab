@@ -9,11 +9,12 @@
 ```
 +-------------------------------------------------------------------+
 | Mobile Web Client (web/index.html, style.css, web/js/*.js)        |
-| - 3-tab bottom nav (Bolo / Likho / Hisaab) + 2-step safe reset    |
+| - 3-tab bottom nav (Bolo / Likho / Hisaab) + month stepper +       |
+|   configurable Default Screen (Bolo / Likho) + 2-step safe reset  |
 | - Web Speech API (hi-IN / en-IN, 2.8s silence auto-stop)          |
 | - Typed input + 2-failure Touch Pad + Sample spoken chips         |
 | - Collapsible Voice Debug drawer (Raw / Normalized / State / Src) |
-| - Browser SpeechSynthesis (hi-IN / mr-IN / en-IN) + Worker Phone  |
+| - Browser SpeechSynthesis (hi-IN / mr-IN / pa-IN / en-IN)         |
 +-----------------------------+-------------------------------------+
                               | HTTPS / HTTP JSON
                               v
@@ -37,7 +38,7 @@
 | - normalize  |   +-----------------+   +--------------------------+
 | - numbers    |   | messages.py     |   | Optional Adapters        |
 | - dates      |   | Worker voice    |   | - speech_proxy.py (Wispr)|
-| - names      |   | notes: hi/mr/en |   | - llm.py (extraction-    |
+| - names      |   | hi/mr/pa/en     |   | - llm.py (extraction-    |
 | - intents    |   +-----------------+   |   only fallback, off by  |
 +--------------+                         |   default)               |
                                          +--------------------------+
@@ -135,7 +136,7 @@ Nothing is persisted to the ledger before explicit user confirmation.
 | `disambiguate_name` | Staff name (`"Sunita"`) | Next missing step or `confirm` | Resolves `ambiguous_candidates` on `entries[active_index]` |
 | `disambiguate_name` | `"Nahi"` / `"Cancel"` | `idle` | Cancels pending draft |
 | `ask_field` | Missing `staff`, `entry_type`, `amount`, or `monthly_salary` | Next missing step / `confirm` / `idle` | Patches only the requested field on `entries[active_index]` |
-| `confirm` | `"Haan"` / `"Sahi hai"` (standard entry) | `idle` | Commits all drafts, recomputes breakdowns, builds `hi`/`mr`/`en` worker voice notes |
+| `confirm` | `"Haan"` / `"Sahi hai"` (standard entry) | `idle` | Commits all drafts, recomputes breakdowns, builds `hi`/`mr`/`pa`/`en` worker voice notes |
 | `confirm` | `"Haan"` (advance `> ₹5,000` or `> 50%` monthly salary) | `confirm_large_advance` | Requires second spoken confirmation before saving |
 | `confirm` | `"Nahi, 1500 tha"` / `"Nahi, parso"` / `"Nahi, aadha din"` | `confirm` | Applies inline single-field correction and re-reads back |
 | `confirm` | `"Nahi"` (without inline fix) | `correct_field` | Prompts `"Kya galat hai?"` |
@@ -213,5 +214,5 @@ Nothing is persisted to the ledger before explicit user confirmation.
 | --- | --- | --- | --- |
 | **Speech-to-Text** | Browser Web Speech API (`hi-IN`, `en-IN`) | Wispr Flow API proxy (`POST /api/transcribe`) | Typed input box, sample command chips, 2-failure touch keypad |
 | **NLU / Parsing** | Deterministic Python rule parser (`64/64 = 100.0%` on `cases.yaml`) | OpenAI-compatible LLM (`LLM_API_KEY` or local Ollama `LLM_BASE_URL`) | Rule parser remains primary; LLM is skipped automatically if unset or failing |
-| **Text-to-Speech** | Browser `SpeechSynthesis` (`hi-IN`, `mr-IN`, `en-IN`) | Same | Always-visible confirmation, breakdown, and WhatsApp text cards |
+| **Text-to-Speech** | Browser `SpeechSynthesis` (`hi-IN`, `mr-IN`, `pa-IN`, `en-IN`) | Same | Always-visible confirmation, breakdown, and WhatsApp text cards |
 | **Persistence** | SQLite (`SQLiteStore`, Docker volume) | Browser-held JSON ledger (`ClientStore`, stateless browser-held) | Identical `Store` protocol and turn outputs in both modes |

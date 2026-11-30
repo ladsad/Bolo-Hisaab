@@ -1,7 +1,7 @@
 # Bolo Hisaab (बोलो हिसाब)
 
 [![CI](https://github.com/ladsad/Bolo-Hisaab/actions/workflows/ci.yml/badge.svg)](https://github.com/ladsad/Bolo-Hisaab/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/Tests-90%2F90%20Passing%20(85%25%20cov)-0f5132)
+![Tests](https://img.shields.io/badge/Tests-94%2F94%20Passing%20(85%25%20cov)-0f5132)
 ![Zero Keys](https://img.shields.io/badge/Zero%20Keys%20Required-100%25%20Local%20Core-0f5132)
 ![Parser Benchmark](https://img.shields.io/badge/Parser%20Benchmark-64%2F64%20(100.0%25)-0f5132)
 
@@ -32,7 +32,7 @@ No `.env` file and no secret API keys are required. The container starts directl
 | --- | --- | --- |
 | **Voice Input (STT)** | Browser Web Speech API (`hi-IN` & `en-IN`) + typed input + 2-failure touch keypad + sample chips | `WISPR_API_KEY` enables server-side `POST /api/transcribe` Wispr proxy (returns HTTP `503` `"Wispr API key not set"` when unset) |
 | **NLU / Parsing** | Deterministic Python Devanagari→Roman normalizer + rule-based parser (Indian number idioms, tense-aware dates, phonetic/fuzzy names, multi-entry splitting) | `LLM_API_KEY` or local `LLM_BASE_URL` (Ollama / llama.cpp) enables extraction-only fallback for unrecognized phrasing; arithmetic & read-back confirmation stay deterministic |
-| **Voice Output (TTS)** | Browser `SpeechSynthesis` (`hi-IN`, `mr-IN`, `en-IN`) + always-visible text cards | Same (no external TTS key needed) |
+| **Voice Output (TTS)** | Browser `SpeechSynthesis` (`hi-IN`, `mr-IN`, `pa-IN`, `en-IN`) + always-visible text cards | Same (no external TTS key needed) |
 | **Storage** | SQLite (`STORAGE_BACKEND=sqlite`) or browser-held JSON ledger (`STORAGE_BACKEND=client`) | Same |
 
 ---
@@ -50,8 +50,8 @@ No `.env` file and no secret API keys are required. The container starts directl
   - Large advances (>₹5,000 or >50% of monthly salary) require a second spoken confirmation
   - Duplicate same-day leave prevention refuses double-deducting the same worker on the same date until undone
   - Two silence/noise failures automatically reveal the large touch keypad
-  - Mobile bottom-nav (`Bolo`, `Likho`, `Hisaab`) with 2-step safe demo reset inside `Demo / Developer Info`
-- **Worker’s Phone Preview:** WhatsApp-style voice note generated in **Hindi, Marathi, and English** with audio playback and simulated Send.
+  - Mobile bottom-nav (`Bolo`, `Likho`, `Hisaab`) with a `< Month >` stepper (`Pichla Baaki` / `Agle Mahine Baaki` multi-month carry-forward view), configurable Default Screen (`Bolo` vs `Likho`), and 2-step safe demo reset inside `Demo / Developer Info`
+- **Worker’s Phone Preview:** WhatsApp-style voice note generated in **Hindi, Marathi, Punjabi, and English** with audio playback and simulated Send.
 - **Undo & spoken queries:** `"Last wala hata do"`, `"Ramesh ka hisaab bata"`, `"Kis par advance baaki hai?"`, and 2-in-1 commands (`"Ramesh ne kal chhutti li aur Sunita ko 1000 advance diya"`).
 
 ---
@@ -84,7 +84,7 @@ flowchart LR
     Dialog["Dialog State Machine (dialog.py)<br/>8 stateless turn states"]
     Parser["Rule Parser (parser/)<br/>normalize · numbers · dates · names · intents"]
     Payroll["Pure Payroll Engine (payroll.py)<br/>Daily rate & multi-month carry-forward"]
-    Msgs["Worker Voice Notes (messages.py)<br/>Hindi · Marathi · English"]
+    Msgs["Worker Voice Notes (messages.py)<br/>Hindi · Marathi · Punjabi · English"]
     Store["Store Protocol (store/)<br/>SQLiteStore (Docker) · ClientStore (Stateless)"]
     Opt["Optional Zero-Key-Safe Adapters<br/>speech_proxy.py (Wispr) · llm.py (Extraction)"]
 
@@ -110,7 +110,7 @@ pip install -r requirements.txt
 # Start live app on http://localhost:8000
 uvicorn backend.app.main:app --reload --port 8000
 
-# Run full test suite (90/90 passing, 85% backend coverage), parser benchmark (64/64 = 100.0%), and zero-key HTTP smoke test
+# Run full test suite (94/94 passing, 85% backend coverage), parser benchmark (64/64 = 100.0%), and zero-key HTTP smoke test
 pytest -v
 python scripts/eval_parser.py
 python scripts/smoke_test.py http://localhost:8000

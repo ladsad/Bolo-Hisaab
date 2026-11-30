@@ -18,7 +18,7 @@ def test_happy_path_leave_confirm_and_worker_messages():
     assert r2.saved_entries[0].amount == 800
     assert r2.saved_entries[0].raw_transcript == "Ramesh ne kal chhutti li"
     assert len(r2.worker_messages) == 1
-    assert set(r2.worker_messages[0].variants.keys()) == {"hi", "mr", "en"}
+    assert set(r2.worker_messages[0].variants.keys()) == {"hi", "mr", "pa", "en"}
 
 
 def test_correction_flow_fixes_only_wrong_field():

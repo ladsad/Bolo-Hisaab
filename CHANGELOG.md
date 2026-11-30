@@ -2,6 +2,13 @@
 
 All notable milestones for **Bolo Hisaab (`बोलो हिसाब`)** are documented here.
 
+## [v1.2.0] — 2026-11-30
+
+### Month Switcher, Configurable Landing Tab & Punjabi Worker Voice Notes
+- Added a `< Month >` stepper (`#btn-month-prev` / `#btn-month-next`) in the `Hisaab` tab tracked via `appState.selectedMonth`, auto-syncing when `/api/turn` saves an entry in another month (e.g., `"kal"` on Dec 1 logging `2026-11-30`), and displaying `Pichla Baaki` (`opening_advance_balance`) alongside `Agle Mahine Baaki` (`advance_carry_forward`) to showcase multi-month carry-forward.
+- Added a **Default Screen** selector (`Bolo (Voice)` vs `Likho (Quick Action)`) in `Hisaab` persisted in `localStorage` (`bolo_hisaab_default_tab_v1`).
+- Added Punjabi (`pa` / `ਪੰਜਾਬੀ`, `pa-IN`) as the 4th worker voice-note language in `backend/app/models.py` and `backend/app/messages.py`, with `pa` → `hi` voice fallback in `web/js/tts.js` (**94/94 tests passing**, **84.88% backend coverage**).
+
 ## [v1.1.0] — 2026-11-29
 
 ### Shopkeeper Mobile UX, Bottom Nav & Duplicate Leave Guard (`dca70a1`, `b3084de`, `27c3605`)

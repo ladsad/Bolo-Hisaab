@@ -60,7 +60,7 @@ def test_turn_lifecycle_ledger_undo_and_reset_parity(monkeypatch, tmp_path: Path
         client_ledger = t1["ledger"]
         assert client_ledger is not None
 
-    # 2. Confirm -> breakdown + 3-lang worker messages
+    # 2. Confirm -> breakdown + 4-lang worker messages
     req2 = {
         "utterance": "Haan",
         "source": "voice",
@@ -73,7 +73,7 @@ def test_turn_lifecycle_ledger_undo_and_reset_parity(monkeypatch, tmp_path: Path
     assert t2["state"] == "idle"
     assert t2["saved_entries"][0]["amount"] == 800
     assert len(t2["worker_messages"]) == 1
-    assert set(t2["worker_messages"][0]["variants"].keys()) == {"hi", "mr", "en"}
+    assert set(t2["worker_messages"][0]["variants"].keys()) == {"hi", "mr", "pa", "en"}
     if backend_mode == "client":
         client_ledger = t2["ledger"]
         assert len(client_ledger["entries"]) == 1

@@ -42,8 +42,8 @@ function pickVoice(targetLang) {
   const byPrefix = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
   if (byPrefix) return byPrefix;
 
-  // Fallback for Marathi -> Hindi voice if device lacks mr-IN
-  if (prefix === "mr") {
+  // Fallback for Marathi/Punjabi -> Hindi voice if device lacks mr-IN/pa-IN
+  if (prefix === "mr" || prefix === "pa") {
     const hiVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("hi"));
     if (hiVoice) return hiVoice;
   }

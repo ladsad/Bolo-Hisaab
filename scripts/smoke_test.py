@@ -92,7 +92,7 @@ def main() -> int:
     reset_init = _json_post(base_url, "/api/reset")
     assert reset_init["status"] == "reset"
 
-    # 5a. Ramesh full leave -> confirm -> breakdown + 3-lang worker messages
+    # 5a. Ramesh full leave -> confirm -> breakdown + 4-lang worker messages
     t1 = _json_post(
         base_url,
         "/api/turn",
@@ -106,8 +106,8 @@ def main() -> int:
     )
     assert t2["state"] == "idle", f"Expected idle, got {t2}"
     assert t2["card"]["breakdowns"][0]["net_payable"] == 23200
-    assert set(t2["worker_messages"][0]["variants"].keys()) == {"hi", "mr", "en"}
-    print("[PASS] Turn 1-2: Ramesh leave confirmed -> net_payable=23200 + 3-lang voice note")
+    assert set(t2["worker_messages"][0]["variants"].keys()) == {"hi", "mr", "pa", "en"}
+    print("[PASS] Turn 1-2: Ramesh leave confirmed -> net_payable=23200 + 4-lang voice note")
 
     # 5b. Sunita 2,500 advance -> confirm -> 1,000 recovery + 1,500 carry-forward
     t3 = _json_post(
