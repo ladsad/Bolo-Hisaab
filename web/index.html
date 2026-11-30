@@ -138,6 +138,15 @@
             </div>
             <input type="number" id="fb-custom-amt" placeholder="Ya rakam likhein (₹)" min="1" />
           </div>
+          <div class="fb-group" id="fb-date-group">
+            <span class="fb-label" id="fb-date-label">Tareekh (Date)</span>
+            <div class="fb-row">
+              <button type="button" class="fb-date" data-date-offset="-1">Kal (Beeta)</button>
+              <button type="button" class="fb-date selected" data-date-offset="0">Aaj</button>
+              <button type="button" class="fb-date" data-date-offset="1">Kal (Aane wala)</button>
+            </div>
+            <input type="date" id="fb-custom-date" aria-label="Date" />
+          </div>
           <p class="fb-validation-msg" id="fb-validation-msg">1. Pehle staff chunein</p>
           <button type="button" id="fb-submit-btn" class="primary-btn full-width" disabled>Check Karein</button>
         </section>

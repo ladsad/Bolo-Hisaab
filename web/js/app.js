@@ -43,6 +43,15 @@ const FOLLOWUP_STATES = new Set([
   "confirm_add_staff",
 ]);
 
+function localOffsetDateISO(offsetDays = 0) {
+  const dt = new Date();
+  dt.setDate(dt.getDate() + Number(offsetDays));
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 const appState = {
   activeTab: "speak",
   selectedMonth: localTodayISO().slice(0, 7),
@@ -56,6 +65,7 @@ const appState = {
   fbStaff: null,
   fbAction: null,
   fbAmount: null,
+  fbDate: localTodayISO(),
 };
 
 const UI_COPY = {
@@ -71,6 +81,10 @@ const UI_COPY = {
       "Ramesh ka hisaab bata",
     ],
     moreChips: ["Suni ne kal chhutti li", "Last wala hata do"],
+    fbDateLabel: "Tareekh (Date)",
+    fbDateYesterday: "Kal (Beeta)",
+    fbDateToday: "Aaj",
+    fbDateTomorrow: "Kal (Aane wala)",
   },
   en: {
     greeting: "Speak now, what should I record?",
@@ -84,6 +98,10 @@ const UI_COPY = {
       "Ramesh salary summary",
     ],
     moreChips: ["Suni took leave yesterday", "Undo last entry"],
+    fbDateLabel: "Date",
+    fbDateYesterday: "Yesterday",
+    fbDateToday: "Today",
+    fbDateTomorrow: "Tomorrow",
   },
 };
 
@@ -116,6 +134,16 @@ function applyLanguageCopy(lang = appState.lang) {
   };
   updateChips("#sample-chips .sample-chip", copy.primaryChips);
   updateChips(".more-chips-wrap .chip-grid .sample-chip", copy.moreChips);
+  if (els.fbDateLabel) els.fbDateLabel.textContent = copy.fbDateLabel;
+  const dateCopyMap = {
+    "-1": copy.fbDateYesterday,
+    "0": copy.fbDateToday,
+    "1": copy.fbDateTomorrow,
+  };
+  els.fallbackPanel?.querySelectorAll("[data-date-offset]").forEach((btn) => {
+    const label = dateCopyMap[btn.dataset.dateOffset];
+    if (label) btn.textContent = label;
+  });
 }
 
 const els = {
@@ -155,6 +183,8 @@ const els = {
   fbStaffRow: document.getElementById("fb-staff-row"),
   fbAmountGroup: document.getElementById("fb-amount-group"),
   fbCustomAmt: document.getElementById("fb-custom-amt"),
+  fbDateLabel: document.getElementById("fb-date-label"),
+  fbCustomDate: document.getElementById("fb-custom-date"),
   fbValidationMsg: document.getElementById("fb-validation-msg"),
   fbSubmitBtn: document.getElementById("fb-submit-btn"),
   dbgRaw: document.getElementById("dbg-raw"),
@@ -275,9 +305,14 @@ function resetQuickActionSelections() {
   appState.fbStaff = null;
   appState.fbAction = null;
   appState.fbAmount = null;
+  appState.fbDate = localTodayISO();
   if (els.fbCustomAmt) els.fbCustomAmt.value = "";
+  if (els.fbCustomDate) els.fbCustomDate.value = appState.fbDate;
   els.fallbackPanel?.querySelectorAll("[data-action]").forEach((b) => b.classList.remove("selected"));
   els.fallbackPanel?.querySelectorAll("[data-amt]").forEach((b) => b.classList.remove("selected"));
+  els.fallbackPanel?.querySelectorAll("[data-date-offset]").forEach((b) => {
+    b.classList.toggle("selected", b.dataset.dateOffset === "0");
+  });
   els.fbAmountGroup?.classList.add("hidden");
   renderFallbackStaffButtons();
   updateQuickActionState();
@@ -750,18 +785,46 @@ function wireEvents() {
     updateQuickActionState();
   });
 
+  els.fallbackPanel.querySelectorAll("[data-date-offset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      els.fallbackPanel.querySelectorAll("[data-date-offset]").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      appState.fbDate = localOffsetDateISO(Number(btn.dataset.dateOffset));
+      if (els.fbCustomDate) els.fbCustomDate.value = appState.fbDate;
+    });
+  });
+
+  const handleCustomDateChange = () => {
+    const val = els.fbCustomDate?.value?.trim();
+    appState.fbDate = val || localTodayISO();
+    els.fallbackPanel?.querySelectorAll("[data-date-offset]").forEach((b) => b.classList.remove("selected"));
+  };
+  els.fbCustomDate?.addEventListener("input", handleCustomDateChange);
+  els.fbCustomDate?.addEventListener("change", handleCustomDateChange);
+
   els.fbSubmitBtn.addEventListener("click", () => {
     if (els.fbSubmitBtn.disabled) return;
     const staff = appState.fbStaff;
     const action = appState.fbAction;
     if (!staff || !action) return;
+    const dateIso = appState.fbDate || localTodayISO();
     let phrase = "";
-    if (action === "full_leave") phrase = `${staff} ne aaj chhutti li`;
-    else if (action === "half_leave") phrase = `${staff} aadhe din ki chhutti aaj`;
-    else {
-      const amt = els.fbCustomAmt.value.trim() || appState.fbAmount;
-      if (!amt || Number(amt) <= 0) return;
-      phrase = `${staff} ko ${amt} advance diya aaj`;
+    if (appState.lang === "en") {
+      if (action === "full_leave") phrase = `${staff} took leave on ${dateIso}`;
+      else if (action === "half_leave") phrase = `${staff} half day leave on ${dateIso}`;
+      else {
+        const amt = els.fbCustomAmt.value.trim() || appState.fbAmount;
+        if (!amt || Number(amt) <= 0) return;
+        phrase = `Gave ${staff} ${amt} advance on ${dateIso}`;
+      }
+    } else {
+      if (action === "full_leave") phrase = `${staff} ne ${dateIso} chhutti li`;
+      else if (action === "half_leave") phrase = `${staff} aadhe din ki chhutti ${dateIso}`;
+      else {
+        const amt = els.fbCustomAmt.value.trim() || appState.fbAmount;
+        if (!amt || Number(amt) <= 0) return;
+        phrase = `${staff} ko ${amt} advance diya ${dateIso}`;
+      }
     }
     resetQuickActionSelections();
     handleUtterance(phrase, "typed");
@@ -775,6 +838,8 @@ async function init() {
   updateDefaultTabButtons(defaultTab);
   switchMainTab(defaultTab);
   updateMonthLabel();
+  if (els.fbCustomDate) els.fbCustomDate.value = appState.fbDate;
+  applyLanguageCopy(appState.lang);
   updateQuickActionState();
   if (!hasSeenTour()) {
     openTour();
