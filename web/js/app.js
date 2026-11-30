@@ -42,18 +42,72 @@ const appState = {
   fbAmount: null,
 };
 
+const UI_COPY = {
+  hi: {
+    greeting: "Boliye, kya likhna hai?",
+    examplesLabel: "Aise bolein (tap to try):",
+    moreExamples: "Aur examples",
+    inputPlaceholder: "Bolein ya yahan likhein…",
+    repeatLabel: "Dobara Sunein",
+    primaryChips: [
+      "Ramesh ne kal chhutti li",
+      "Sunita ko dhai hazaar advance diya",
+      "Ramesh ka hisaab bata",
+    ],
+    moreChips: ["Suni ne kal chhutti li", "Last wala hata do"],
+  },
+  en: {
+    greeting: "Speak now, what should I record?",
+    examplesLabel: "Try saying (tap to try):",
+    moreExamples: "More examples",
+    inputPlaceholder: "Speak or type here…",
+    repeatLabel: "Repeat Voice",
+    primaryChips: [
+      "Ramesh took leave yesterday",
+      "Gave Sunita 2500 advance",
+      "Ramesh salary summary",
+    ],
+    moreChips: ["Suni took leave yesterday", "Undo last entry"],
+  },
+};
+
 function getGreetingPrompt() {
-  return appState.lang === "en" ? "Speak now, what should I record?" : "Boliye, kya likhna hai?";
+  return (UI_COPY[appState.lang] || UI_COPY.hi).greeting;
 }
 
 function getSelectedTtsLang() {
   return appState.lang === "en" ? "en-IN" : "hi-IN";
 }
 
+function applyLanguageCopy(lang = appState.lang) {
+  const copy = UI_COPY[lang] || UI_COPY.hi;
+  if (els.promptHeading) els.promptHeading.textContent = copy.greeting;
+  if (els.examplesLabel) els.examplesLabel.textContent = copy.examplesLabel;
+  if (els.moreExamplesSummary) els.moreExamplesSummary.textContent = copy.moreExamples;
+  if (els.typedInput) els.typedInput.placeholder = copy.inputPlaceholder;
+  if (els.btnRepeatVoice) {
+    const labelSpan = els.btnRepeatVoice.querySelector("span");
+    if (labelSpan) labelSpan.textContent = copy.repeatLabel;
+    els.btnRepeatVoice.setAttribute("aria-label", copy.repeatLabel);
+  }
+  const updateChips = (selector, texts) => {
+    document.querySelectorAll(selector).forEach((chip, i) => {
+      if (texts[i] !== undefined) {
+        chip.textContent = texts[i];
+        chip.dataset.text = texts[i];
+      }
+    });
+  };
+  updateChips("#sample-chips .sample-chip", copy.primaryChips);
+  updateChips(".more-chips-wrap .chip-grid .sample-chip", copy.moreChips);
+}
+
 const els = {
   micBtn: document.getElementById("mic-btn"),
   micHint: document.getElementById("mic-hint"),
   promptHeading: document.getElementById("prompt-heading"),
+  examplesLabel: document.querySelector(".examples-label"),
+  moreExamplesSummary: document.querySelector(".more-chips-wrap summary"),
   stateBadge: document.getElementById("state-badge"),
   typedForm: document.getElementById("typed-form"),
   typedInput: document.getElementById("typed-input"),
@@ -517,15 +571,7 @@ function wireEvents() {
       const speechLang = chip.dataset.lang || "hi-IN";
       recognizer.setLang(speechLang);
       appState.lang = speechLang.startsWith("en") ? "en" : "hi";
-      if (els.promptHeading) {
-        els.promptHeading.textContent = getGreetingPrompt();
-      }
-      if (els.btnRepeatVoice) {
-        const repeatLabel = appState.lang === "en" ? "Repeat Voice" : "Dobara Sunein";
-        const labelSpan = els.btnRepeatVoice.querySelector("span");
-        if (labelSpan) labelSpan.textContent = repeatLabel;
-        els.btnRepeatVoice.setAttribute("aria-label", repeatLabel);
-      }
+      applyLanguageCopy(appState.lang);
       if (!appState.lastReplyText) {
         appState.lastReplyLang = getSelectedTtsLang();
       }

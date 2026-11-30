@@ -371,3 +371,45 @@ def test_english_mode_clarifications_corrections_large_advance_and_noise():
     assert n2.reply_lang == "en-IN"
     assert n2.show_fallback_controls is True
     assert "Please type below or use the quick entry buttons." in n2.reply_text
+
+
+def test_english_sample_chips_all_work_end_to_end():
+    store = ClientStore()
+
+    # 1. "Ramesh took leave yesterday"
+    p1 = process_turn(TurnRequest(utterance="Ramesh took leave yesterday", lang="en", today=TODAY), store)
+    assert p1.state == "confirm"
+    assert p1.reply_lang == "en-IN"
+    assert p1.pending.entries[0].staff_name == "Ramesh"
+    assert p1.pending.entries[0].entry_type == "full_leave"
+    assert p1.pending.entries[0].entry_date == "2026-11-27"
+
+    # 2. "Gave Sunita 2500 advance" -> confirm save
+    p2 = process_turn(TurnRequest(utterance="Gave Sunita 2500 advance", lang="en", today=TODAY), store)
+    assert p2.state == "confirm"
+    assert p2.reply_lang == "en-IN"
+    assert p2.pending.entries[0].staff_name == "Sunita"
+    assert p2.pending.entries[0].entry_type == "advance"
+    assert p2.pending.entries[0].amount == 2500
+    saved = process_turn(TurnRequest(utterance="Yes", lang="en", today=TODAY, pending=p2.pending), store)
+    assert saved.state == "idle"
+    assert len(saved.saved_entries) == 1
+
+    # 3. "Ramesh salary summary"
+    p3 = process_turn(TurnRequest(utterance="Ramesh salary summary", lang="en", today=TODAY), store)
+    assert p3.state == "idle"
+    assert p3.reply_lang == "en-IN"
+    assert p3.card["type"] == "summary_single"
+    assert "Ramesh's 2026-11 summary:" in p3.reply_text
+
+    # 4. "Suni took leave yesterday"
+    p4 = process_turn(TurnRequest(utterance="Suni took leave yesterday", lang="en", today=TODAY), store)
+    assert p4.state == "disambiguate_name"
+    assert p4.reply_lang == "en-IN"
+    assert "Sunita" in p4.reply_text and "Sunil" in p4.reply_text
+
+    # 5. "Undo last entry"
+    p5 = process_turn(TurnRequest(utterance="Undo last entry", lang="en", today=TODAY), store)
+    assert p5.state == "confirm_undo"
+    assert p5.reply_lang == "en-IN"
+    assert "Undo last entry? Sunita, ₹2,500 advance" in p5.reply_text
