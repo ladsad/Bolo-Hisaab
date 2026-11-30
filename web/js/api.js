@@ -61,10 +61,11 @@ export async function fetchLedger(month, clientMode = false) {
   return res.json();
 }
 
-export async function sendTurn({ utterance, source = "voice", pending = null, clientMode = false }) {
+export async function sendTurn({ utterance, source = "voice", pending = null, lang = "hi", clientMode = false }) {
   const body = {
     utterance,
     source,
+    lang,
     today: localTodayISO(),
     pending,
   };

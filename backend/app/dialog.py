@@ -6,6 +6,7 @@ from typing import Optional
 from .llm import extract_with_llm
 from .messages import build_worker_message_bundle
 from .models import (
+    DialogLang,
     LedgerEntry,
     PendingContext,
     PendingEntryDraft,
@@ -19,6 +20,7 @@ from .parser import (
     detect_yes_no,
     extract_amount,
     extract_date,
+    format_date_en,
     format_date_hi,
     match_staff,
     normalize_utterance,
@@ -45,6 +47,14 @@ def _fmt_inr(amount: int) -> str:
     return f"₹{amount:,}"
 
 
+def _reply_lang(lang: DialogLang) -> str:
+    return "en-IN" if lang == "en" else "hi-IN"
+
+
+def _format_date(entry_date: date, today: date, lang: DialogLang) -> str:
+    return format_date_en(entry_date, today) if lang == "en" else format_date_hi(entry_date, today)
+
+
 def _entry_summary_hi(draft: PendingEntryDraft, staff: Optional[StaffMember], today: date) -> str:
     name = draft.staff_name or "Staff"
     d = date.fromisoformat(draft.entry_date) if draft.entry_date else today
@@ -62,7 +72,38 @@ def _entry_summary_hi(draft: PendingEntryDraft, staff: Optional[StaffMember], to
     return f"{name}, {_fmt_inr(amt)} advance, {date_lbl}"
 
 
-def _build_confirm_card(drafts: list[PendingEntryDraft], store: Store, today: date) -> dict:
+def _entry_summary_en(draft: PendingEntryDraft, staff: Optional[StaffMember], today: date) -> str:
+    name = draft.staff_name or "Staff"
+    d = date.fromisoformat(draft.entry_date) if draft.entry_date else today
+    date_lbl = format_date_en(d, today)
+    if draft.date_inferred_today:
+        date_lbl = f"{date_lbl} (today)"
+
+    if draft.entry_type == "full_leave":
+        est = leave_entry_deduction(staff.monthly_salary, "full_leave", d) if staff else 0
+        return f"{name}, full-day leave for {date_lbl} ({_fmt_inr(est)} deduction)"
+    if draft.entry_type == "half_leave":
+        est = leave_entry_deduction(staff.monthly_salary, "half_leave", d) if staff else 0
+        return f"{name}, half-day leave for {date_lbl} ({_fmt_inr(est)} deduction)"
+    amt = draft.amount or 0
+    return f"{name}, {_fmt_inr(amt)} advance on {date_lbl}"
+
+
+def _entry_summary(
+    draft: PendingEntryDraft,
+    staff: Optional[StaffMember],
+    today: date,
+    lang: DialogLang = "hi",
+) -> str:
+    return _entry_summary_en(draft, staff, today) if lang == "en" else _entry_summary_hi(draft, staff, today)
+
+
+def _build_confirm_card(
+    drafts: list[PendingEntryDraft],
+    store: Store,
+    today: date,
+    lang: DialogLang = "hi",
+) -> dict:
     items = []
     for dr in drafts:
         staff = store.get_staff(dr.staff_id) if dr.staff_id else None
@@ -76,7 +117,7 @@ def _build_confirm_card(drafts: list[PendingEntryDraft], store: Store, today: da
                 "staff_name": dr.staff_name,
                 "entry_type": dr.entry_type,
                 "entry_date": dr.entry_date,
-                "date_label": format_date_hi(d, today),
+                "date_label": _format_date(d, today, lang),
                 "date_inferred_today": dr.date_inferred_today,
                 "amount": est_amount,
                 "raw_transcript": dr.raw_transcript,
@@ -90,6 +131,7 @@ def _advance_draft_pipeline(
     store: Store,
     today: date,
     parse_source: str = "rules",
+    lang: DialogLang = "hi",
 ) -> TurnResponse:
     """Inspect pending drafts in order; ask for disambiguation / missing fields, or move to confirm."""
     staff_list = store.list_staff()
@@ -101,11 +143,14 @@ def _advance_draft_pipeline(
         # 1. Ambiguous staff name -> ask one-word question ("Sunita ya Sunil?")
         if draft.ambiguous_candidates and not draft.staff_id:
             names = draft.ambiguous_candidates
-            prompt = " ya ".join(names) + "?"
+            if lang == "en":
+                reply = f"Name unclear — {' or '.join(names)}?"
+            else:
+                reply = f"Naam saaf nahi hua — {' ya '.join(names)}?"
             pending.state = "disambiguate_name"
             pending.missing_field = "staff"
             return TurnResponse(
-                reply_text=f"Naam saaf nahi hua — {prompt}",
+                reply_text=reply,
                 state="disambiguate_name",
                 pending=pending,
                 card={"type": "disambiguate", "options": names, "raw_transcript": draft.raw_transcript},
@@ -116,8 +161,13 @@ def _advance_draft_pipeline(
         if draft.unknown_staff_name and not draft.staff_id:
             pending.state = "confirm_add_staff"
             pending.missing_field = "add_staff"
+            reply = (
+                f"{draft.unknown_staff_name} is not in the staff list. Add as new staff?"
+                if lang == "en"
+                else f"{draft.unknown_staff_name} staff list mein nahi hai. Naya staff jodna hai?"
+            )
             return TurnResponse(
-                reply_text=f"{draft.unknown_staff_name} staff list mein nahi hai. Naya staff jodna hai?",
+                reply_text=reply,
                 state="confirm_add_staff",
                 pending=pending,
                 card={
@@ -132,8 +182,13 @@ def _advance_draft_pipeline(
         if not draft.staff_id:
             pending.state = "ask_field"
             pending.missing_field = "staff"
+            reply = (
+                f"Which staff member? {staff_names_str}?"
+                if lang == "en"
+                else f"Kis staff ke liye likhna hai? {staff_names_str}?"
+            )
             return TurnResponse(
-                reply_text=f"Kis staff ke liye likhna hai? {staff_names_str}?",
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "staff", "options": [s.name for s in staff_list]},
@@ -144,11 +199,17 @@ def _advance_draft_pipeline(
         if not draft.entry_type:
             pending.state = "ask_field"
             pending.missing_field = "entry_type"
-            return TurnResponse(
-                reply_text=(
+            reply = (
+                f"What should I record for {draft.staff_name} — "
+                "full-day leave, half-day leave, or an advance?"
+                if lang == "en"
+                else (
                     f"{draft.staff_name} ke liye kya likhna hai — "
                     "poore din ki chhutti, aadhe din ki chhutti, ya advance?"
-                ),
+                )
+            )
+            return TurnResponse(
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "entry_type", "staff_name": draft.staff_name},
@@ -159,8 +220,16 @@ def _advance_draft_pipeline(
         if draft.entry_type == "advance" and (draft.amount is None or draft.amount <= 0):
             pending.state = "ask_field"
             pending.missing_field = "amount"
+            if lang == "en":
+                reply = (
+                    f"How many rupees was the advance for {draft.staff_name}?"
+                    if draft.staff_name
+                    else "How many rupees was the advance?"
+                )
+            else:
+                reply = f"{draft.staff_name} ko kitne rupaye advance diya?"
             return TurnResponse(
-                reply_text=f"{draft.staff_name} ko kitne rupaye advance diya?",
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "amount", "staff_name": draft.staff_name},
@@ -171,7 +240,7 @@ def _advance_draft_pipeline(
     dup = _find_duplicate_leave(pending.entries, store, today)
     if dup:
         dup_draft, existing_type = dup
-        return _duplicate_leave_response(dup_draft, existing_type, today, parse_source)
+        return _duplicate_leave_response(dup_draft, existing_type, today, parse_source, lang=lang)
 
     # All drafts complete -> move to read-back confirmation
     pending.state = "confirm"
@@ -179,19 +248,21 @@ def _advance_draft_pipeline(
     if len(pending.entries) == 1:
         dr = pending.entries[0]
         staff = store.get_staff(dr.staff_id) if dr.staff_id else None
-        readback = f"{_entry_summary_hi(dr, staff, today)}. Sahi hai?"
+        suffix = "Is that right?" if lang == "en" else "Sahi hai?"
+        readback = f"{_entry_summary(dr, staff, today, lang)}. {suffix}"
     else:
         parts = []
         for i, dr in enumerate(pending.entries, start=1):
             staff = store.get_staff(dr.staff_id) if dr.staff_id else None
-            parts.append(f"{i}) {_entry_summary_hi(dr, staff, today)}")
-        readback = f"{len(parts)} entries: " + "; ".join(parts) + ". Sab sahi hai?"
+            parts.append(f"{i}) {_entry_summary(dr, staff, today, lang)}")
+        suffix = "Is all of that right?" if lang == "en" else "Sab sahi hai?"
+        readback = f"{len(parts)} entries: " + "; ".join(parts) + f". {suffix}"
 
     return TurnResponse(
         reply_text=readback,
         state="confirm",
         pending=pending,
-        card=_build_confirm_card(pending.entries, store, today),
+        card=_build_confirm_card(pending.entries, store, today, lang),
         parse_source=parse_source,
     )
 
@@ -222,17 +293,26 @@ def _duplicate_leave_response(
     existing_type: str,
     today: date,
     parse_source: str = "rules",
+    lang: DialogLang = "hi",
 ) -> TurnResponse:
     d_str = draft.entry_date or today.isoformat()
     d = date.fromisoformat(d_str)
-    date_lbl = format_date_hi(d, today)
-    existing_lbl = "poore din ki chhutti" if existing_type == "full_leave" else "aadhe din ki chhutti"
+    date_lbl = _format_date(d, today, lang)
     name = draft.staff_name or "Staff"
-    return TurnResponse(
-        reply_text=(
+    if lang == "en":
+        existing_lbl = "full-day leave" if existing_type == "full_leave" else "half-day leave"
+        reply = (
+            f"{name} already has a {existing_lbl} recorded for {date_lbl}. "
+            "Say 'Undo last entry' to change it."
+        )
+    else:
+        existing_lbl = "poore din ki chhutti" if existing_type == "full_leave" else "aadhe din ki chhutti"
+        reply = (
             f"{name} ki {date_lbl} ki {existing_lbl} pehle se darj hai. "
             "Badalne ke liye 'Last wala hata do' bolein."
-        ),
+        )
+    return TurnResponse(
+        reply_text=reply,
         state="idle",
         pending=PendingContext(state="idle"),
         card={
@@ -251,11 +331,12 @@ def _commit_entries(
     store: Store,
     today: date,
     parse_source: str = "rules",
+    lang: DialogLang = "hi",
 ) -> TurnResponse:
     dup = _find_duplicate_leave(drafts, store, today)
     if dup:
         dup_draft, existing_type = dup
-        return _duplicate_leave_response(dup_draft, existing_type, today, parse_source)
+        return _duplicate_leave_response(dup_draft, existing_type, today, parse_source, lang=lang)
 
     saved: list[LedgerEntry] = []
     messages: list[WorkerMessageBundle] = []
@@ -298,12 +379,24 @@ def _commit_entries(
 
     if len(saved) == 1 and breakdowns:
         bd0 = breakdowns[0]
-        reply = (
-            f"Darj ho gaya. {bd0['staff_name']} ka is mahine ka net payable "
-            f"{_fmt_inr(bd0['net_payable'])} hai. Worker ka voice note taiyaar hai."
-        )
+        if lang == "en":
+            reply = (
+                f"Saved. {bd0['staff_name']}'s net payable for this month is "
+                f"{_fmt_inr(bd0['net_payable'])}. Worker voice note is ready."
+            )
+        else:
+            reply = (
+                f"Darj ho gaya. {bd0['staff_name']} ka is mahine ka net payable "
+                f"{_fmt_inr(bd0['net_payable'])} hai. Worker ka voice note taiyaar hai."
+            )
     else:
-        reply = f"{len(saved)} entries darj ho gayi hain. Hisaab aur worker voice notes update ho gaye hain."
+        if lang == "en":
+            reply = f"{len(saved)} entries saved. Ledger and worker voice notes are updated."
+        else:
+            reply = (
+                f"{len(saved)} entries darj ho gayi hain. "
+                "Hisaab aur worker voice notes update ho gaye hain."
+            )
 
     return TurnResponse(
         reply_text=reply,
@@ -316,7 +409,12 @@ def _commit_entries(
     )
 
 
-def _handle_summary(clause: ParsedClause, store: Store, today: date) -> TurnResponse:
+def _handle_summary(
+    clause: ParsedClause,
+    store: Store,
+    today: date,
+    lang: DialogLang = "hi",
+) -> TurnResponse:
     month_key = today.strftime("%Y-%m")
     all_entries = store.list_entries(include_undone=False)
     staff_list = store.list_staff()
@@ -324,16 +422,31 @@ def _handle_summary(clause: ParsedClause, store: Store, today: date) -> TurnResp
     if clause.staff_match.matched:
         staff = clause.staff_match.matched
         bd = compute_salary_breakdown(staff, all_entries, month_key)
-        adv_note = (
-            f" Advance recovery {_fmt_inr(bd.advance_recovery)} aur "
-            f"carry-forward {_fmt_inr(bd.advance_carry_forward)}."
-            if bd.total_advance_outstanding > 0
-            else ""
-        )
-        reply = (
-            f"{staff.name} ka {month_key} hisaab: {bd.total_leave_days:g} din chhutti "
-            f"({_fmt_inr(bd.leave_deduction)} kata).{adv_note} Net payable {_fmt_inr(bd.net_payable)} hai."
-        )
+        if lang == "en":
+            day_word = "day" if bd.total_leave_days == 1 else "days"
+            adv_note = (
+                f" Advance recovery {_fmt_inr(bd.advance_recovery)} and "
+                f"carry-forward {_fmt_inr(bd.advance_carry_forward)}."
+                if bd.total_advance_outstanding > 0
+                else ""
+            )
+            reply = (
+                f"{staff.name}'s {month_key} summary: {bd.total_leave_days:g} {day_word} leave "
+                f"({_fmt_inr(bd.leave_deduction)} deducted).{adv_note} "
+                f"Net payable is {_fmt_inr(bd.net_payable)}."
+            )
+        else:
+            adv_note = (
+                f" Advance recovery {_fmt_inr(bd.advance_recovery)} aur "
+                f"carry-forward {_fmt_inr(bd.advance_carry_forward)}."
+                if bd.total_advance_outstanding > 0
+                else ""
+            )
+            reply = (
+                f"{staff.name} ka {month_key} hisaab: {bd.total_leave_days:g} din chhutti "
+                f"({_fmt_inr(bd.leave_deduction)} kata).{adv_note} "
+                f"Net payable {_fmt_inr(bd.net_payable)} hai."
+            )
         return TurnResponse(
             reply_text=reply,
             state="idle",
@@ -347,7 +460,20 @@ def _handle_summary(clause: ParsedClause, store: Store, today: date) -> TurnResp
     if asking_owes:
         owing = [b for b in breakdowns if b.total_advance_outstanding > 0]
         if not owing:
-            reply = "Abhi kisi bhi staff par koi advance baaki nahi hai."
+            reply = (
+                "No staff member has any pending advance balance right now."
+                if lang == "en"
+                else "Abhi kisi bhi staff par koi advance baaki nahi hai."
+            )
+        elif lang == "en":
+            parts = [
+                (
+                    f"{b.staff_name} owes {_fmt_inr(b.total_advance_outstanding)} "
+                    f"(carry-forward {_fmt_inr(b.advance_carry_forward)} to next month)"
+                )
+                for b in owing
+            ]
+            reply = "Pending advances: " + "; ".join(parts) + "."
         else:
             parts = [
                 (
@@ -357,6 +483,12 @@ def _handle_summary(clause: ParsedClause, store: Store, today: date) -> TurnResp
                 for b in owing
             ]
             reply = "Advance baaki: " + "; ".join(parts) + "."
+    elif lang == "en":
+        parts = [
+            f"{b.staff_name}: net {_fmt_inr(b.net_payable)} ({b.total_leave_days:g} leave)"
+            for b in breakdowns
+        ]
+        reply = "This month's summary — " + "; ".join(parts) + "."
     else:
         parts = [
             f"{b.staff_name}: net {_fmt_inr(b.net_payable)} ({b.total_leave_days:g} chhutti)"
@@ -457,14 +589,21 @@ def _try_apply_inline_correction(
     return changed
 
 
-def _handle_noise(pending: PendingContext) -> TurnResponse:
+def _handle_noise(pending: PendingContext, lang: DialogLang = "hi") -> TurnResponse:
     new_count = pending.noise_count + 1
     next_pending = pending.model_copy(update={"noise_count": new_count})
     show_fallback = new_count >= 2
-    if show_fallback:
-        reply = "Awaaz saaf nahi aayi. Neeche type karein ya bade buttons use karein."
+    if lang == "en":
+        reply = (
+            "Didn't catch that clearly. Please type below or use the quick entry buttons."
+            if show_fallback
+            else "Didn't catch that clearly, please try again."
+        )
     else:
-        reply = "Awaaz saaf nahi aayi, dobara boliye."
+        if show_fallback:
+            reply = "Awaaz saaf nahi aayi. Neeche type karein ya bade buttons use karein."
+        else:
+            reply = "Awaaz saaf nahi aayi, dobara boliye."
     return TurnResponse(
         reply_text=reply,
         state=next_pending.state,
@@ -484,16 +623,18 @@ def process_turn(request: TurnRequest, store: Store) -> TurnResponse:
     norm = normalize_utterance(raw)
     response = _process_turn_core(request, store, raw, norm)
     response.normalized_text = norm
+    response.reply_lang = _reply_lang(request.lang)
     return response
 
 
 def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) -> TurnResponse:
     today = _parse_today(request.today)
+    lang: DialogLang = request.lang
     pending = request.pending.model_copy(deep=True) if request.pending else PendingContext()
     staff_list = store.list_staff()
 
     if not raw or not norm:
-        return _handle_noise(pending)
+        return _handle_noise(pending, lang)
 
     state = pending.state
     yn = detect_yes_no(norm)
@@ -512,12 +653,19 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             if large_items:
                 dr0, st0 = large_items[0]
                 pending.state = "confirm_large_advance"
-                return TurnResponse(
-                    reply_text=(
+                reply = (
+                    f"Please check: {_fmt_inr(dr0.amount or 0)} is a large advance for {st0.name} "
+                    "(over ₹5,000 or half of monthly salary). "
+                    "Are you sure you want to record it? Say Yes or No."
+                    if lang == "en"
+                    else (
                         f"Dhyan dein: {st0.name} ke liye {_fmt_inr(dr0.amount or 0)} bada advance hai "
                         "(₹5,000 ya mahine ke vetan ke aadhe se zyada). "
                         "Pakka darj karna hai? Haan ya Nahi bolein."
-                    ),
+                    )
+                )
+                return TurnResponse(
+                    reply_text=reply,
                     state="confirm_large_advance",
                     pending=pending,
                     card={
@@ -527,11 +675,16 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                         "monthly_salary": st0.monthly_salary,
                     },
                 )
-            return _commit_entries(pending.entries, store, today)
+            return _commit_entries(pending.entries, store, today, lang=lang)
 
         if yn == "cancel":
+            reply = (
+                "Okay, entry cancelled. What should I record?"
+                if lang == "en"
+                else "Theek hai, entry cancel kar di hai. Boliye, kya likhna hai?"
+            )
             return TurnResponse(
-                reply_text="Theek hai, entry cancel kar di hai. Boliye, kya likhna hai?",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Entry cancelled"},
@@ -542,14 +695,19 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             # Check if the user already spoke the correction inline ("Nahi, 1500 tha")
             if len(pending.entries) == 1:
                 if _try_apply_inline_correction(pending.entries[0], raw, store, today):
-                    return _advance_draft_pipeline(pending, store, today)
+                    return _advance_draft_pipeline(pending, store, today, lang=lang)
             pending.state = "correct_field"
-            items = _build_confirm_card(pending.entries, store, today)["items"]
-            return TurnResponse(
-                reply_text=(
+            items = _build_confirm_card(pending.entries, store, today, lang)["items"]
+            reply = (
+                "What was wrong? Say the corrected name, date, amount, or cancel."
+                if lang == "en"
+                else (
                     "Kya galat hai? Naam, tareekh, rakam, ya chhutti ka prakar bolein "
                     "— ya cancel bolein."
-                ),
+                )
+            )
+            return TurnResponse(
+                reply_text=reply,
                 state="correct_field",
                 pending=pending,
                 card={"type": "correct_field", "items": items},
@@ -558,28 +716,38 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
         # User spoke a direct field correction without saying "nahi" (e.g. "2000 tha")
         if len(pending.entries) == 1 and _try_apply_inline_correction(pending.entries[0], raw, store, today):
             pending.noise_count = 0
-            return _advance_draft_pipeline(pending, store, today)
+            return _advance_draft_pipeline(pending, store, today, lang=lang)
 
         return TurnResponse(
-            reply_text="Kripya 'Haan' ya 'Nahi' bolein.",
+            reply_text="Please say 'Yes' or 'No'." if lang == "en" else "Kripya 'Haan' ya 'Nahi' bolein.",
             state="confirm",
             pending=pending,
-            card=_build_confirm_card(pending.entries, store, today),
+            card=_build_confirm_card(pending.entries, store, today, lang),
         )
 
     # ---- STATE: confirm_large_advance ----
     if state == "confirm_large_advance":
         if yn == "yes":
-            return _commit_entries(pending.entries, store, today)
+            return _commit_entries(pending.entries, store, today, lang=lang)
         if yn in ("no", "cancel"):
+            reply = (
+                "Okay, large advance cancelled."
+                if lang == "en"
+                else "Theek hai, bada advance cancel kar diya gaya."
+            )
             return TurnResponse(
-                reply_text="Theek hai, bada advance cancel kar diya gaya.",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Large advance cancelled"},
             )
+        reply = (
+            "Please say 'Yes' or 'No' again to confirm the large advance."
+            if lang == "en"
+            else "Bada advance darj karne ke liye dobara 'Haan' ya 'Nahi' bolein."
+        )
         return TurnResponse(
-            reply_text="Bada advance darj karne ke liye dobara 'Haan' ya 'Nahi' bolein.",
+            reply_text=reply,
             state="confirm_large_advance",
             pending=pending,
             card={"type": "confirm_large_advance"},
@@ -588,8 +756,13 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
     # ---- STATE: correct_field ----
     if state == "correct_field":
         if yn == "cancel":
+            reply = (
+                "Okay, cancelled. What should I record?"
+                if lang == "en"
+                else "Theek hai, cancel kar diya. Boliye, kya likhna hai?"
+            )
             return TurnResponse(
-                reply_text="Theek hai, cancel kar diya. Boliye, kya likhna hai?",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Entry cancelled"},
@@ -605,9 +778,14 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                             break
             if _try_apply_inline_correction(target, raw, store, today):
                 pending.noise_count = 0
-                return _advance_draft_pipeline(pending, store, today)
+                return _advance_draft_pipeline(pending, store, today, lang=lang)
+        reply = (
+            "Didn't catch that. Say the corrected name, date, or amount — or say 'cancel'."
+            if lang == "en"
+            else "Samajh nahi aaya. Naya naam, tareekh, ya rupaye bolein — ya 'cancel' bolein."
+        )
         return TurnResponse(
-            reply_text="Samajh nahi aaya. Naya naam, tareekh, ya rupaye bolein — ya 'cancel' bolein.",
+            reply_text=reply,
             state="correct_field",
             pending=pending,
             card={"type": "correct_field"},
@@ -617,7 +795,7 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
     if state == "disambiguate_name":
         if yn in ("no", "cancel"):
             return TurnResponse(
-                reply_text="Theek hai, cancel kar diya.",
+                reply_text="Okay, cancelled." if lang == "en" else "Theek hai, cancel kar diya.",
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Cancelled"},
@@ -629,10 +807,15 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             dr.staff_name = sm.matched.name
             dr.ambiguous_candidates = []
             pending.noise_count = 0
-            return _advance_draft_pipeline(pending, store, today)
+            return _advance_draft_pipeline(pending, store, today, lang=lang)
         opts = pending.entries[pending.active_index].ambiguous_candidates if pending.entries else []
+        reply = (
+            f"Please say one name clearly: {' or '.join(opts)}?"
+            if lang == "en"
+            else f"Kripya ek naam saaf bolein: {' ya '.join(opts)}?"
+        )
         return TurnResponse(
-            reply_text=f"Kripya ek naam saaf bolein: {' ya '.join(opts)}?",
+            reply_text=reply,
             state="disambiguate_name",
             pending=pending,
             card={"type": "disambiguate", "options": opts},
@@ -642,7 +825,7 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
     if state == "ask_field":
         if yn == "cancel":
             return TurnResponse(
-                reply_text="Theek hai, cancel kar diya.",
+                reply_text="Okay, cancelled." if lang == "en" else "Theek hai, cancel kar diya.",
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Cancelled"},
@@ -655,9 +838,14 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             if amt is not None and amt > 0:
                 dr.amount = amt
                 pending.noise_count = 0
-                return _advance_draft_pipeline(pending, store, today)
+                return _advance_draft_pipeline(pending, store, today, lang=lang)
+            reply = (
+                "Didn't catch the amount. How many rupees? For example, say 500 or 1500."
+                if lang == "en"
+                else "Rakam samajh nahi aayi. Kitne rupaye? Jaise 500 ya dedh hazaar bolein."
+            )
             return TurnResponse(
-                reply_text="Rakam samajh nahi aayi. Kitne rupaye? Jaise 500 ya dedh hazaar bolein.",
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "amount", "staff_name": dr.staff_name},
@@ -671,14 +859,14 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 dr.ambiguous_candidates = []
                 dr.unknown_staff_name = None
                 pending.noise_count = 0
-                return _advance_draft_pipeline(pending, store, today)
+                return _advance_draft_pipeline(pending, store, today, lang=lang)
             if sm.ambiguous:
                 dr.ambiguous_candidates = [m.name for m in sm.ambiguous]
-                return _advance_draft_pipeline(pending, store, today)
+                return _advance_draft_pipeline(pending, store, today, lang=lang)
             if sm.unknown_name:
                 dr.unknown_staff_name = sm.unknown_name
-                return _advance_draft_pipeline(pending, store, today)
-            return _handle_noise(pending)
+                return _advance_draft_pipeline(pending, store, today, lang=lang)
+            return _handle_noise(pending, lang)
 
         if field_needed == "entry_type":
             parsed = parse_utterance(raw, staff_list, today)
@@ -688,9 +876,14 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 if c0.amount:
                     dr.amount = c0.amount
                 pending.noise_count = 0
-                return _advance_draft_pipeline(pending, store, today)
+                return _advance_draft_pipeline(pending, store, today, lang=lang)
+            reply = (
+                "Please say full-day leave, half-day leave, or advance."
+                if lang == "en"
+                else "Poore din ki chhutti, aadhe din ki chhutti, ya advance bolein."
+            )
             return TurnResponse(
-                reply_text="Poore din ki chhutti, aadhe din ki chhutti, ya advance bolein.",
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "entry_type", "staff_name": dr.staff_name},
@@ -710,18 +903,29 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 dr.unknown_staff_name = None
                 pending.noise_count = 0
                 if dr.entry_type:
-                    return _advance_draft_pipeline(pending, store, today)
-                return TurnResponse(
-                    reply_text=(
+                    return _advance_draft_pipeline(pending, store, today, lang=lang)
+                reply = (
+                    f"{member.name} ({_fmt_inr(member.monthly_salary)}/month) "
+                    "has been added to the staff list."
+                    if lang == "en"
+                    else (
                         f"{member.name} ({_fmt_inr(member.monthly_salary)}/mahina) "
                         "staff list mein jud gaye hain."
-                    ),
+                    )
+                )
+                return TurnResponse(
+                    reply_text=reply,
                     state="idle",
                     pending=PendingContext(state="idle"),
                     card={"type": "staff_added", "staff": member.model_dump()},
                 )
+            reply = (
+                "What is the monthly salary? For example, say 10,000 or 12,000."
+                if lang == "en"
+                else "Monthly salary kitni hai? Jaise 10,000 ya baarah hazaar bolein."
+            )
             return TurnResponse(
-                reply_text="Monthly salary kitni hai? Jaise 10,000 ya baarah hazaar bolein.",
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "monthly_salary", "staff_name": dr.unknown_staff_name},
@@ -741,30 +945,49 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 dr.staff_name = member.name
                 dr.unknown_staff_name = None
                 if dr.entry_type:
-                    return _advance_draft_pipeline(pending, store, today)
+                    return _advance_draft_pipeline(pending, store, today, lang=lang)
                 return TurnResponse(
-                    reply_text=f"{member.name} jud gaye hain.",
+                    reply_text=(
+                        f"{member.name} has been added."
+                        if lang == "en"
+                        else f"{member.name} jud gaye hain."
+                    ),
                     state="idle",
                     pending=PendingContext(state="idle"),
                     card={"type": "staff_added", "staff": member.model_dump()},
                 )
             pending.state = "ask_field"
             pending.missing_field = "monthly_salary"
+            reply = (
+                f"Okay. What is {dr.unknown_staff_name}'s monthly salary?"
+                if lang == "en"
+                else f"Theek hai. {dr.unknown_staff_name} ki monthly salary kitni hai?"
+            )
             return TurnResponse(
-                reply_text=f"Theek hai. {dr.unknown_staff_name} ki monthly salary kitni hai?",
+                reply_text=reply,
                 state="ask_field",
                 pending=pending,
                 card={"type": "ask_field", "field": "monthly_salary", "staff_name": dr.unknown_staff_name},
             )
         if yn in ("no", "cancel"):
+            reply = (
+                "Okay, new staff not added. Please say the correct name again."
+                if lang == "en"
+                else "Theek hai, naya staff nahi joda. Dobara sahi naam bolein."
+            )
             return TurnResponse(
-                reply_text="Theek hai, naya staff nahi joda. Dobara sahi naam bolein.",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Staff not added"},
             )
+        reply = (
+            f"Should I add {dr.unknown_staff_name} as new staff? Say Yes or No."
+            if lang == "en"
+            else f"Kya {dr.unknown_staff_name} ko naye staff mein jodna hai? Haan ya Nahi bolein."
+        )
         return TurnResponse(
-            reply_text=f"Kya {dr.unknown_staff_name} ko naye staff mein jodna hai? Haan ya Nahi bolein.",
+            reply_text=reply,
             state="confirm_add_staff",
             pending=pending,
             card={"type": "confirm_add_staff", "unknown_name": dr.unknown_staff_name},
@@ -776,7 +999,7 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             undone = store.mark_entry_undone(pending.undo_entry_id)
             if not undone:
                 return TurnResponse(
-                    reply_text="Entry nahi mili.",
+                    reply_text="Entry not found." if lang == "en" else "Entry nahi mili.",
                     state="idle",
                     pending=PendingContext(state="idle"),
                     card={"type": "info", "message": "Entry not found"},
@@ -789,22 +1012,37 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
                 bd = compute_salary_breakdown(staff, all_entries, undone.entry_date[:7])
                 breakdowns.append(bd.model_dump())
                 messages.append(build_worker_message_bundle(staff, undone, bd, today, is_undo=True))
+            reply = (
+                f"Removed. {undone.staff_name}'s last entry has been undone."
+                if lang == "en"
+                else f"Hata diya gaya. {undone.staff_name} ki aakhiri entry undo ho gayi hai."
+            )
             return TurnResponse(
-                reply_text=f"Hata diya gaya. {undone.staff_name} ki aakhiri entry undo ho gayi hai.",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "undo_done", "entry": undone.model_dump(), "breakdowns": breakdowns},
                 worker_messages=messages,
             )
         if yn in ("no", "cancel"):
+            reply = (
+                "Okay, keeping the last entry as is."
+                if lang == "en"
+                else "Theek hai, aakhiri entry waisi hi rakhi hai."
+            )
             return TurnResponse(
-                reply_text="Theek hai, aakhiri entry waisi hi rakhi hai.",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Undo cancelled"},
             )
+        reply = (
+            "Please say 'Yes' or 'No' to undo the last entry."
+            if lang == "en"
+            else "Aakhiri entry hatane ke liye 'Haan' ya 'Nahi' bolein."
+        )
         return TurnResponse(
-            reply_text="Aakhiri entry hatane ke liye 'Haan' ya 'Nahi' bolein.",
+            reply_text=reply,
             state="confirm_undo",
             pending=pending,
             card={"type": "confirm_undo"},
@@ -816,7 +1054,7 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
     parse_source = "rules"
 
     if first.intent == "noise":
-        return _handle_noise(pending)
+        return _handle_noise(pending, lang)
 
     # Optional LLM fallback ONLY if rule parser returned unknown AND an LLM is configured
     if first.intent == "unknown":
@@ -839,29 +1077,43 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             parsed.clauses = [first]
 
     if first.intent == "unknown":
-        return _handle_noise(pending)
+        return _handle_noise(pending, lang)
 
     # Undo request
     if first.intent == "undo":
         last = store.get_last_active_entry()
         if not last:
+            reply = (
+                "There is no active entry to undo."
+                if lang == "en"
+                else "Hatane ke liye abhi koi entry nahi hai."
+            )
             return TurnResponse(
-                reply_text="Hatane ke liye abhi koi entry nahi hai.",
+                reply_text=reply,
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "No active entries to undo"},
                 parse_source=parse_source,
             )
         d = date.fromisoformat(last.entry_date)
-        type_lbl = {
-            "full_leave": "poore din ki chhutti",
-            "half_leave": "aadhe din ki chhutti",
-            "advance": f"{_fmt_inr(last.amount)} advance",
-        }[last.entry_type]
+        date_lbl = _format_date(d, today, lang)
         next_pending = PendingContext(state="confirm_undo", undo_entry_id=last.id)
-        date_lbl = format_date_hi(d, today)
+        if lang == "en":
+            type_lbl = {
+                "full_leave": "full-day leave",
+                "half_leave": "half-day leave",
+                "advance": f"{_fmt_inr(last.amount)} advance",
+            }[last.entry_type]
+            reply = f"Undo last entry? {last.staff_name}, {type_lbl}, {date_lbl}. Is that right?"
+        else:
+            type_lbl = {
+                "full_leave": "poore din ki chhutti",
+                "half_leave": "aadhe din ki chhutti",
+                "advance": f"{_fmt_inr(last.amount)} advance",
+            }[last.entry_type]
+            reply = f"Aakhiri entry hatayein? {last.staff_name}, {type_lbl}, {date_lbl}. Sahi hai?"
         return TurnResponse(
-            reply_text=f"Aakhiri entry hatayein? {last.staff_name}, {type_lbl}, {date_lbl}. Sahi hai?",
+            reply_text=reply,
             state="confirm_undo",
             pending=next_pending,
             card={"type": "confirm_undo", "entry": last.model_dump(), "date_label": date_lbl},
@@ -870,7 +1122,7 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
 
     # Summary / spoken question
     if first.intent == "summary":
-        return _handle_summary(first, store, today)
+        return _handle_summary(first, store, today, lang=lang)
 
     # Explicit add-staff utterance
     if first.intent == "add_staff":
@@ -878,7 +1130,11 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
         cand_name = first.staff_match.unknown_name or matched_name
         if not cand_name:
             return TurnResponse(
-                reply_text="Naye staff ka naam kya hai?",
+                reply_text=(
+                    "What is the new staff member's name?"
+                    if lang == "en"
+                    else "Naye staff ka naam kya hai?"
+                ),
                 state="idle",
                 pending=PendingContext(state="idle"),
                 card={"type": "info", "message": "Speak new staff name"},
@@ -889,13 +1145,13 @@ def _process_turn_core(request: TurnRequest, store: Store, raw: str, norm: str) 
             raw_transcript=raw,
         )
         next_pending = PendingContext(state="confirm_add_staff", entries=[draft])
-        return _advance_draft_pipeline(next_pending, store, today, parse_source=parse_source)
+        return _advance_draft_pipeline(next_pending, store, today, parse_source=parse_source, lang=lang)
 
     # One or more entry clauses (leave / half leave / advance)
     entry_clauses = [c for c in parsed.clauses if c.intent in ("full_leave", "half_leave", "advance")]
     if entry_clauses:
         drafts = [_draft_from_clause(c, raw, today) for c in entry_clauses]
         next_pending = PendingContext(state="idle", entries=drafts, noise_count=0)
-        return _advance_draft_pipeline(next_pending, store, today, parse_source=parse_source)
+        return _advance_draft_pipeline(next_pending, store, today, parse_source=parse_source, lang=lang)
 
-    return _handle_noise(pending)
+    return _handle_noise(pending, lang)

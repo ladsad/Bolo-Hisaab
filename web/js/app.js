@@ -31,6 +31,7 @@ const FOLLOWUP_STATES = new Set([
 const appState = {
   activeTab: "speak",
   clientMode: false,
+  lang: "hi",
   pending: null,
   staff: [],
   lastReplyText: "",
@@ -40,6 +41,14 @@ const appState = {
   fbAction: null,
   fbAmount: null,
 };
+
+function getGreetingPrompt() {
+  return appState.lang === "en" ? "Speak now, what should I record?" : "Boliye, kya likhna hai?";
+}
+
+function getSelectedTtsLang() {
+  return appState.lang === "en" ? "en-IN" : "hi-IN";
+}
 
 const els = {
   micBtn: document.getElementById("mic-btn"),
@@ -313,18 +322,19 @@ async function handleUtterance(utterance, source = "voice") {
     els.typedInput.value = utterance;
   }
 
-  setMicHint("Samajh raha hoon…");
+  setMicHint(appState.lang === "en" ? "Understanding…" : "Samajh raha hoon…");
   try {
     const res = await sendTurn({
       utterance,
       source,
       pending: appState.pending,
+      lang: appState.lang,
       clientMode: appState.clientMode,
     });
 
     appState.pending = res.pending;
     appState.lastReplyText = res.reply_text;
-    appState.lastReplyLang = res.reply_lang || "hi-IN";
+    appState.lastReplyLang = res.reply_lang || getSelectedTtsLang();
 
     setMicHint(DEFAULT_MIC_HINT);
     els.replyBanner.classList.remove("hidden");
@@ -371,7 +381,7 @@ async function handleUtterance(utterance, source = "voice") {
       });
     }
 
-    speakText(res.reply_text, res.reply_lang || "hi-IN", {
+    speakText(res.reply_text, res.reply_lang || getSelectedTtsLang(), {
       onEnd: () => {
         if (
           source === "voice" &&
@@ -388,7 +398,10 @@ async function handleUtterance(utterance, source = "voice") {
     });
   } catch (err) {
     els.replyBanner.classList.remove("hidden");
-    els.replyText.textContent = "Server se connection nahi hua. Kripya dobara try karein.";
+    els.replyText.textContent =
+      appState.lang === "en"
+        ? "Could not reach the server. Please try again."
+        : "Server se connection nahi hua. Kripya dobara try karein.";
     setMicHint(String(err.message || err));
   }
 }
@@ -399,6 +412,7 @@ async function performConfirmedReset() {
   await resetDemo(appState.clientMode);
   appState.pending = null;
   appState.lastReplyText = "";
+  appState.lastReplyLang = getSelectedTtsLang();
   els.typedInput.value = "";
   els.cardContainer.innerHTML = "";
   els.workerPhoneContainer.classList.add("hidden");
@@ -483,11 +497,15 @@ function wireEvents() {
     els.btnRepeatVoice.addEventListener("click", () => {
       if (recognizer.listening) recognizer.stop();
       if (isMuted()) {
-        setMicHint("Awaaz band hai — upar 'Awaaz Off' button se chalu karein.");
+        setMicHint(
+          appState.lang === "en"
+            ? "Voice is muted — tap 'Awaaz Off' above to unmute."
+            : "Awaaz band hai — upar 'Awaaz Off' button se chalu karein."
+        );
         return;
       }
-      const text = appState.lastReplyText || "Boliye, kya likhna hai?";
-      const lang = appState.lastReplyText ? appState.lastReplyLang : "hi-IN";
+      const text = appState.lastReplyText || getGreetingPrompt();
+      const lang = appState.lastReplyText ? appState.lastReplyLang : getSelectedTtsLang();
       speakText(text, lang);
     });
   }
@@ -496,7 +514,21 @@ function wireEvents() {
     chip.addEventListener("click", () => {
       document.querySelectorAll(".lang-chip").forEach((c) => c.classList.remove("active"));
       chip.classList.add("active");
-      recognizer.setLang(chip.dataset.lang);
+      const speechLang = chip.dataset.lang || "hi-IN";
+      recognizer.setLang(speechLang);
+      appState.lang = speechLang.startsWith("en") ? "en" : "hi";
+      if (els.promptHeading) {
+        els.promptHeading.textContent = getGreetingPrompt();
+      }
+      if (els.btnRepeatVoice) {
+        const repeatLabel = appState.lang === "en" ? "Repeat Voice" : "Dobara Sunein";
+        const labelSpan = els.btnRepeatVoice.querySelector("span");
+        if (labelSpan) labelSpan.textContent = repeatLabel;
+        els.btnRepeatVoice.setAttribute("aria-label", repeatLabel);
+      }
+      if (!appState.lastReplyText) {
+        appState.lastReplyLang = getSelectedTtsLang();
+      }
     });
   });
 

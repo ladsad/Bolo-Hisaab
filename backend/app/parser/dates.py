@@ -189,24 +189,26 @@ def extract_date(normalized_text: str, today: date) -> ParsedDate:
     return ParsedDate(today, True, "present", f"aaj ({today.strftime('%d %b')})")
 
 
+_MONTH_NAMES = [
+    "",
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+
 def format_date_hi(entry_date: date, today: date) -> str:
     """Format a date naturally for Hinglish confirmation read-back."""
-    months = [
-        "",
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-    ]
-    base = f"{entry_date.day} {months[entry_date.month]}"
+    base = f"{entry_date.day} {_MONTH_NAMES[entry_date.month]}"
     diff = (entry_date - today).days
     if diff == 0:
         return f"aaj {base}"
@@ -218,4 +220,21 @@ def format_date_hi(entry_date: date, today: date) -> str:
         return f"parso {base}"
     if diff == 2:
         return f"parso (aane wala) {base}"
+    return base
+
+
+def format_date_en(entry_date: date, today: date) -> str:
+    """Format a date naturally for English confirmation read-back."""
+    base = f"{entry_date.day} {_MONTH_NAMES[entry_date.month]}"
+    diff = (entry_date - today).days
+    if diff == 0:
+        return f"today {base}"
+    if diff == -1:
+        return f"yesterday {base}"
+    if diff == 1:
+        return f"tomorrow {base}"
+    if diff == -2:
+        return f"day before yesterday {base}"
+    if diff == 2:
+        return f"day after tomorrow {base}"
     return base

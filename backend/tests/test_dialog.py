@@ -248,3 +248,126 @@ def test_prevent_duplicate_leave_in_batch_and_stale_confirm():
     assert stale_confirm.card["type"] == "duplicate_leave"
     assert stale_confirm.saved_entries == []
     assert len(store.list_entries()) == 1
+
+
+def test_english_mode_leave_confirm_save_summary_and_undo():
+    store = ClientStore()
+
+    # Default lang remains Hindi
+    r_hi = process_turn(TurnRequest(utterance="Ramesh ne kal chhutti li", today=TODAY), store)
+    assert r_hi.reply_lang == "hi-IN"
+    assert "Sahi hai?" in r_hi.reply_text
+
+    # English mode read-back
+    r1 = process_turn(TurnRequest(utterance="Ramesh took leave yesterday", lang="en", today=TODAY), store)
+    assert r1.state == "confirm"
+    assert r1.reply_lang == "en-IN"
+    assert r1.reply_text == (
+        "Ramesh, full-day leave for yesterday 27 November (₹800 deduction). Is that right?"
+    )
+
+    # Confirm save in English
+    r2 = process_turn(TurnRequest(utterance="Yes", lang="en", today=TODAY, pending=r1.pending), store)
+    assert r2.state == "idle"
+    assert r2.reply_lang == "en-IN"
+    assert r2.reply_text.startswith("Saved. Ramesh's net payable")
+    assert len(r2.saved_entries) == 1
+
+    # Duplicate leave warning in English
+    dup = process_turn(TurnRequest(utterance="Ramesh took leave yesterday", lang="en", today=TODAY), store)
+    assert dup.state == "idle"
+    assert dup.reply_lang == "en-IN"
+    assert dup.card["type"] == "duplicate_leave"
+    assert "already has a full-day leave recorded" in dup.reply_text
+
+    # Single-staff and all-staff summary in English
+    sum_one = process_turn(TurnRequest(utterance="Ramesh summary", lang="en", today=TODAY), store)
+    assert sum_one.reply_lang == "en-IN"
+    assert "Ramesh's 2026-11 summary:" in sum_one.reply_text
+    assert "Net payable is" in sum_one.reply_text
+
+    sum_all = process_turn(TurnRequest(utterance="who owes advance", lang="en", today=TODAY), store)
+    assert sum_all.reply_lang == "en-IN"
+    assert "No staff member has any pending advance balance" in sum_all.reply_text
+
+    # Undo read-back and undo done in English
+    u1 = process_turn(TurnRequest(utterance="Undo last", lang="en", today=TODAY), store)
+    assert u1.state == "confirm_undo"
+    assert u1.reply_lang == "en-IN"
+    assert u1.reply_text.startswith("Undo last entry? Ramesh, full-day leave")
+    assert u1.reply_text.endswith("Is that right?")
+
+    u2 = process_turn(TurnRequest(utterance="Yes", lang="en", today=TODAY, pending=u1.pending), store)
+    assert u2.state == "idle"
+    assert u2.reply_lang == "en-IN"
+    assert u2.reply_text == "Removed. Ramesh's last entry has been undone."
+
+
+def test_english_mode_clarifications_corrections_large_advance_and_noise():
+    store = ClientStore()
+
+    # Disambiguation
+    dis = process_turn(TurnRequest(utterance="Suni took leave yesterday", lang="en", today=TODAY), store)
+    assert dis.state == "disambiguate_name"
+    assert dis.reply_lang == "en-IN"
+    assert dis.reply_text.startswith("Name unclear — ")
+    assert "Sunita" in dis.reply_text and "Sunil" in dis.reply_text and " or " in dis.reply_text
+
+    # Missing amount
+    miss_amt = process_turn(TurnRequest(utterance="Sunita advance", lang="en", today=TODAY), store)
+    assert miss_amt.state == "ask_field"
+    assert miss_amt.reply_lang == "en-IN"
+    assert miss_amt.reply_text == "How many rupees was the advance for Sunita?"
+
+    # Missing staff
+    miss_staff = process_turn(TurnRequest(utterance="took leave yesterday", lang="en", today=TODAY), store)
+    assert miss_staff.state == "ask_field"
+    assert miss_staff.reply_lang == "en-IN"
+    assert miss_staff.reply_text.startswith("Which staff member?")
+
+    # Single-field correction flow
+    c1 = process_turn(TurnRequest(utterance="Sunita 5000 advance", lang="en", today=TODAY), store)
+    assert c1.state == "confirm"
+    assert c1.reply_lang == "en-IN"
+
+    c2 = process_turn(TurnRequest(utterance="No", lang="en", today=TODAY, pending=c1.pending), store)
+    assert c2.state == "correct_field"
+    assert c2.reply_lang == "en-IN"
+    assert c2.reply_text == "What was wrong? Say the corrected name, date, amount, or cancel."
+
+    # Large advance 2nd confirm
+    la1 = process_turn(TurnRequest(utterance="Yes", lang="en", today=TODAY, pending=c1.pending), store)
+    assert la1.state == "confirm_large_advance"
+    assert la1.reply_lang == "en-IN"
+    assert "large advance for Sunita" in la1.reply_text
+
+    # Unknown staff add prompt
+    unk = process_turn(TurnRequest(utterance="Mohan took leave yesterday", lang="en", today=TODAY), store)
+    assert unk.state == "confirm_add_staff"
+    assert unk.reply_lang == "en-IN"
+    assert unk.reply_text == "Mohan is not in the staff list. Add as new staff?"
+
+    # Multi-entry confirm + save
+    m1 = process_turn(
+        TurnRequest(utterance="Ramesh took leave yesterday and Sunita 1000 advance", lang="en", today=TODAY),
+        store,
+    )
+    assert m1.state == "confirm"
+    assert m1.reply_lang == "en-IN"
+    assert m1.reply_text.startswith("2 entries:")
+    assert m1.reply_text.endswith("Is all of that right?")
+
+    m2 = process_turn(TurnRequest(utterance="Yes", lang="en", today=TODAY, pending=m1.pending), store)
+    assert m2.state == "idle"
+    assert m2.reply_lang == "en-IN"
+    assert m2.reply_text == "2 entries saved. Ledger and worker voice notes are updated."
+
+    # Noise 1st and 2nd retry
+    n1 = process_turn(TurnRequest(utterance="umm", lang="en", today=TODAY), store)
+    assert n1.reply_lang == "en-IN"
+    assert n1.reply_text == "Didn't catch that clearly, please try again."
+
+    n2 = process_turn(TurnRequest(utterance="", lang="en", today=TODAY, pending=n1.pending), store)
+    assert n2.reply_lang == "en-IN"
+    assert n2.show_fallback_controls is True
+    assert "Please type below or use the quick entry buttons." in n2.reply_text

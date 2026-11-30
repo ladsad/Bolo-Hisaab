@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 EntryType = Literal["full_leave", "half_leave", "advance"]
 WorkerLang = Literal["hi", "mr", "en"]
+DialogLang = Literal["hi", "en"]
 DialogState = Literal[
     "idle",
     "disambiguate_name",
@@ -95,6 +96,7 @@ class LedgerRequest(BaseModel):
 class TurnRequest(BaseModel):
     utterance: str = ""
     source: Literal["voice", "typed", "chip"] = "voice"
+    lang: DialogLang = "hi"
     today: Optional[str] = None  # YYYY-MM-DD from client for deterministic dates
     pending: Optional[PendingContext] = None
     ledger: Optional[LedgerSnapshot] = None
